@@ -94,6 +94,16 @@
   td:last-child{color:var(--mute)}
   .none{color:var(--accent)}
   .yes{color:var(--amber)}
+  @media (max-width:640px){
+    table{display:table;overflow:visible}
+    thead{display:none}
+    tr{display:block;padding:14px 0;border-bottom:1px solid var(--line)}
+    td{display:block;padding:2px 0;border:0}
+    td:first-child{white-space:normal}
+    td:nth-child(2){text-align:left}
+    td:nth-child(2)::before{content:"Resident: ";color:var(--mute)}
+    html[lang="tr"] td:nth-child(2)::before{content:"Arka planda: "}
+  }
 
   .note{border-left:2px solid var(--accent);padding:2px 0 2px 18px;margin:22px 0 0;color:var(--mute);
         font-size:14.5px}
