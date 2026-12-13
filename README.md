@@ -268,12 +268,13 @@ except `wymcmd uninstall`. Open a new terminal afterwards and `wymcmd` works fro
 Prefer to keep it portable? Skip the install and run it from wherever you unpacked it. The
 executable is self-contained; there is no runtime to fetch either way.
 
-The zip holds two files that belong together:
+The zip holds these files:
 
 | File | What it is |
 |---|---|
 | `wymcmd.exe` | The tool. Double-click it for the window. |
 | `wymcmd.com` | A 1 MB console launcher. Windows shells resolve `.com` before `.exe`, so typing `wymcmd list` runs this, which waits for the tool to finish and passes its exit code back. Without it a shell would return the prompt immediately and your redirection would race the output. |
+| `wymcmd-cli.exe` | The same launcher under an `.exe` name, for package managers that can only point a command at an `.exe` (winget). You never need to run it yourself. |
 
 The binary is not code-signed, so SmartScreen calls it an unrecognised app the first time:
 "More info", then "Run anyway". Every release ships a `.sha256` beside the download if you would

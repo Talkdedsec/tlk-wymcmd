@@ -263,12 +263,13 @@ Sonrasında yeni bir terminal aç, `wymcmd` her klasörde çalışır.
 Taşınabilir kalsın mı istiyorsun? Kurulumu atla, açtığın yerden çalıştır. Çalıştırılabilir dosya
 kendi kendine yeter, iki durumda da indirilecek bir runtime yok.
 
-Zip'in içinde birbirine ait iki dosya var:
+Zip'in içinde şu dosyalar var:
 
 | Dosya | Ne işe yarıyor |
 |---|---|
 | `wymcmd.exe` | Aracın kendisi. Çift tıklarsan pencere açılır. |
 | `wymcmd.com` | 1 MB'lık konsol başlatıcısı. Windows kabukları `.com` uzantısını `.exe`'den önce çözer; `wymcmd list` yazdığında bu çalışır, aracın bitmesini bekler ve çıkış kodunu geri verir. O olmadan kabuk komut istemini hemen döndürür ve yönlendirdiğin çıktı yarışa girer. |
+| `wymcmd-cli.exe` | Aynı başlatıcı, `.exe` adıyla. Bir komutu yalnızca `.exe` dosyasına bağlayabilen paket yöneticileri (winget) için. Kendin çalıştırman gerekmez. |
 
 İkili dosya kod imzalı değil; SmartScreen ilk açılışta "tanınmayan uygulama" diyecek: "Daha fazla
 bilgi" sonra "Yine de çalıştır". Dosyaya isimden değil hash'ten güvenmek istersen her sürümde

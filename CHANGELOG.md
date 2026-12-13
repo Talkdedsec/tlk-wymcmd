@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4
+
+- The zips also carry the console launcher as `wymcmd-cli.exe`. winget can only point a command
+  at an `.exe`, so a winget install runs `wymcmd` through the launcher too: it waits for the tool,
+  passes its exit code back and keeps redirection in order. Nothing else changed.
+
 ## 0.4.3
 
 - **`wymcmd.com` started itself when it was reached through a link.** winget puts a link named
