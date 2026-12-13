@@ -81,11 +81,14 @@ jobs:
           if (-not $version) { $version = "dev" }
           New-Item -ItemType Directory -Path package | Out-Null
           Copy-Item publish/wymcmd.exe, publish/wymcmd.com package/
+          # winget can only point a command at an .exe: the same launcher under a second name.
+          Copy-Item publish/wymcmd.com package/wymcmd-cli.exe
           Copy-Item README.md, README.tr.md, LICENSE, CHANGELOG.md package/
           Compress-Archive -Path package/* -DestinationPath "wymcmd-$version-win-x64.zip"
 
           New-Item -ItemType Directory -Path package-arm64 | Out-Null
           Copy-Item publish-arm64/wymcmd.exe, publish-arm64/wymcmd.com package-arm64/
+          Copy-Item publish-arm64/wymcmd.com package-arm64/wymcmd-cli.exe
           Copy-Item README.md, README.tr.md, LICENSE, CHANGELOG.md package-arm64/
           Compress-Archive -Path package-arm64/* -DestinationPath "wymcmd-$version-win-arm64.zip"
           $armHash = (Get-FileHash "wymcmd-$version-win-arm64.zip" -Algorithm SHA256).Hash
