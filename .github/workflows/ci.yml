@@ -26,3 +26,9 @@ jobs:
 
       - name: Test
         run: dotnet test src/Wymcmd.Tests/Wymcmd.Tests.csproj -c Release --logger "console;verbosity=minimal"
+
+      - name: Console launcher through a link
+        shell: pwsh
+        run: |
+          dotnet publish src/WymcmdShim/WymcmdShim.csproj -c Release -o launcher
+          ./scripts/launcher-link-test.ps1 -Launcher launcher/wymcmd-launcher.exe

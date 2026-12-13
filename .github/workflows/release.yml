@@ -48,6 +48,10 @@ jobs:
           dotnet publish src/WymcmdShim/WymcmdShim.csproj -c Release -o launcher
           Copy-Item launcher/wymcmd-launcher.exe publish/wymcmd.com
 
+      - name: Console launcher through a link
+        shell: pwsh
+        run: ./scripts/launcher-link-test.ps1 -Launcher publish/wymcmd.com
+
       - name: Smoke test
         shell: pwsh
         run: |

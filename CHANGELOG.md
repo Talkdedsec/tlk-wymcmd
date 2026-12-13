@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3
+
+- **`wymcmd.com` started itself when it was reached through a link.** winget puts a link named
+  `wymcmd.exe` in its own folder; the launcher looked for the tool next to the link, found the
+  link, and started itself again and again. It now follows the link to the folder it really lives
+  in, and refuses to start a `wymcmd.exe` that turns out to be itself. CI starts the launcher
+  through a link on every build.
+
 ## 0.4.2
 
 Security fixes for the optional watchdog service. If you use it, run `wymcmd service install`
