@@ -447,6 +447,8 @@ namespace Wymcmd
             { "bu açanın {0} komutu; kapatmak için Tek tek listesinde o komutu seç", "commands of this opener: {0}. To turn one off, pick it in the One by one list" },
             { "wymcmd kaldırılsın mı?", "Remove wymcmd?" },
             { "wymcmd'yi kaldır", "Remove wymcmd" },
+            { "Son adım", "Last step" },
+            { "Program winget ile kurulmuş. Dosyalarını silmek için bir komut penceresine şunu yaz:", "wymcmd was installed with winget. To delete its files, type this in a command window:" },
             { "Bazı dosyalar silinemedi", "Some files could not be deleted" },
             { "Nöbetçi, Windows ile başlama ayarları, bütün kayıtlar ve ayarlar silinir, geri alınamaz. Penceresiz yaptığın görevler öyle kalır; eski hâline döndüreceksen önce onu yap. Sonunda klasör açılır, wymcmd dosyalarını sen silersin.", "The recorder, the startup entries, all records and all settings are deleted. This cannot be undone. Tasks you made windowless stay that way; put them back first if you want to. At the end the folder opens and you delete the wymcmd files yourself." },
             { "sonlandırılmadı: pencerenin kime ait olduğu kesin değil", "not ended: it is not certain whose window this is" },

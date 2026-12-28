@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 2.0.2
+
+- Installed with winget, the program keeps its records in `%LOCALAPPDATA%\wymcmd2` instead of the folder winget shares
+  between packages. The window and `wymcmd-cli` read the same records however they are started.
+
 ## 2.0.1
 
 - Removing wymcmd reported "Some files could not be deleted" when the recorder had never been turned on, although

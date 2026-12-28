@@ -24,10 +24,18 @@ namespace Wymcmd
             get
             {
                 lock (kilit)
-                    return klasor ?? (klasor = YerSec(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kayitlar"),
-                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wymcmd2", "ana-kayitlar")));
+                    return klasor ?? (klasor = YerSec(Winget ? YerelYer : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kayitlar"), YerelYer));
             }
             set { lock (kilit) klasor = value; }
+        }
+        public static string YerelYer { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wymcmd2", "ana-kayitlar"); } }
+
+        /// winget ile mi kuruldu? Program o zaman ortak bir klasördeki bağlantıdan açılır; kayıtlar oraya değil kullanıcının klasörüne yazılır.
+        public static bool Winget { get { return WingetMi(System.Reflection.Assembly.GetEntryAssembly().Location); } }
+        public static bool WingetMi(string exe)
+        {
+            if (exe.IndexOf(@"\WinGet\Links\", StringComparison.OrdinalIgnoreCase) >= 0 || exe.IndexOf(@"\WinGet\Packages\", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            try { return (File.GetAttributes(exe) & FileAttributes.ReparsePoint) != 0; } catch (Exception) { return false; }
         }
         static string Dosya { get { return Path.Combine(Klasor, "pencereler.jsonl"); } }
 
