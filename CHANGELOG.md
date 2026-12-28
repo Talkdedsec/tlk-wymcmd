@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 2.0.1
+
+- Removing wymcmd reported "Some files could not be deleted" when the recorder had never been turned on, although
+  everything was removed.
+
 ## 2.0.0
 
 A new program under the same name, written from scratch.

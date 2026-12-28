@@ -69,8 +69,8 @@ namespace Wymcmd
                 using (var k = Registry.CurrentUser.OpenSubKey(Run, true)) if (k != null) k.DeleteValue(KayitAdi, false);
                 OnayiSil(KayitAdi);
                 Durdur();
-                File.Delete(Exe);
-                File.Delete(Exe + ".config");
+                // nöbetçi hiç açılmadıysa klasörü de yoktur; File.Delete olmayan klasörde hata verir
+                if (Directory.Exists(Klasor)) { File.Delete(Exe); File.Delete(Exe + ".config"); }
                 return true;
             }
             catch (Exception e) { Kayit.Hata("nöbetçi kaldırma", e); return false; }

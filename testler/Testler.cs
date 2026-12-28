@@ -226,6 +226,13 @@ namespace Wymcmd
             var l = Izler.Parcala(new List<Iz> { new Iz { Pid = 5, Zaman = t.AddSeconds(9), Parca = "B", Komut = "ikinci" }, new Iz { Pid = 5, Zaman = t.AddSeconds(1), Parca = "A", Komut = "son" }, new Iz { Pid = 5, Zaman = t, Parca = "A", Komut = "ilk" } });
             Esit("ikinci,ilk", string.Join(",", l.Select(x => x.Komut)));
         }
+        static void Test_Kaldirma_NobetciHicAcilmamis()
+        {
+            string ad = Program.Ad;
+            Program.Ad = "wymcmd2.test" + Process.GetCurrentProcess().Id;
+            try { Dogru(!Directory.Exists(NobetciKur.Klasor), "klasör var"); Dogru(NobetciKur.Kapat(), "olmayan nöbetçiyi kaldırma hata sayıldı"); }
+            finally { Program.Ad = ad; }
+        }
         static void Test_Kaldirma_BaskasininDosyasiKalir()
         {
             string y = Yer(), kendi = Path.Combine(y, "a"), karisik = Path.Combine(y, "b");
