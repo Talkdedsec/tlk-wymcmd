@@ -1,4 +1,4 @@
-﻿<p align="center"><img src="docs/img/banner.png" alt="wymcmd: Siyah pencereyi kim açtı?" width="920"></p>
+﻿<p align="center"><img src="docs/img/paylas.png" alt="wymcmd: Siyah pencereyi kim açtı?" width="920"></p>
 
 # wymcmd
 
