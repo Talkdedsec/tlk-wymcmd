@@ -1,0 +1,215 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="wymcmd" Width="1120" Height="740" MinWidth="820" MinHeight="520" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Zemin}" Foreground="{StaticResource Yazi}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13.5" UseLayoutRounding="True">
+  <Grid>
+    <Grid x:Name="Icerik">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+
+      <DockPanel Margin="20,14,16,14">
+        <Image x:Name="Logo" Width="38" Height="38" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="Durakla" MinWidth="112"/>
+          <Button x:Name="AyarDugme" Style="{StaticResource IkonDugme}" Content="&#xE713;" Margin="8,0,0,0" ToolTip="Ayarlar" AutomationProperties.Name="Ayarlar"/>
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="Durum" FontSize="17" FontWeight="SemiBold"/>
+          <TextBlock x:Name="Ozet" Foreground="{StaticResource Soluk}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+      </DockPanel>
+
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="0.72*" MinWidth="330" MaxWidth="460"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+        <DockPanel Margin="16,0,8,12">
+          <StackPanel DockPanel.Dock="Top" Margin="0,0,4,10">
+            <Border Background="{StaticResource Yuzey}" CornerRadius="8" Height="36" BorderBrush="{StaticResource Cizgi}" BorderThickness="1">
+              <DockPanel>
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource Ikon}" Foreground="{StaticResource Soluk}" VerticalAlignment="Center" Margin="11,0,9,0"/>
+                <Button x:Name="AraSil" DockPanel.Dock="Right" Style="{StaticResource IkonDugme}" Height="32" Width="32" FontSize="11" Content="&#xE711;" Visibility="Collapsed" AutomationProperties.Name="Aramayı temizle"/>
+                <Grid>
+                  <TextBlock x:Name="AraIpucu" Text="Program ya da komut ara" Foreground="{StaticResource Soluk}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                  <TextBox x:Name="Ara" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Yazi}" CaretBrush="{StaticResource Yesil}" VerticalContentAlignment="Center" Padding="-2,0,0,0" AutomationProperties.Name="Ara"/>
+                </Grid>
+              </DockPanel>
+            </Border>
+            <Border Background="{StaticResource Yuzey}" CornerRadius="8" Padding="3" Margin="0,10,0,0"><UniformGrid Rows="1">
+              <RadioButton x:Name="Grupla" GroupName="g" Style="{StaticResource Parca}" Content="Açanlar" IsChecked="True"/>
+              <RadioButton x:Name="Sirala" GroupName="g" Style="{StaticResource Parca}" Content="Tek tek"/>
+              <RadioButton x:Name="Olasi" GroupName="g" Style="{StaticResource Parca}" Content="Olası" ToolTip="Çalışınca siyah pencere açabilecek görevler ve başlangıç programları"/>
+              <RadioButton x:Name="Kontrol" GroupName="g" Style="{StaticResource Parca}" Content="Kontrol" ToolTip="Komut İstemi'nin açılıp kapanmasına yol açabilecek ayarlara bakar"/>
+            </UniformGrid></Border>
+            <TextBlock x:Name="OlasiYazi" Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap" Margin="4,10,4,0" Visibility="Collapsed"/>
+            <DockPanel x:Name="SureSatiri" Margin="4,8,0,0">
+              <TextBlock x:Name="ListeSayi" Foreground="{StaticResource Soluk}" FontSize="12.5" VerticalAlignment="Center"/>
+              <Border CornerRadius="8" HorizontalAlignment="Right"><StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="Bugun" GroupName="z" Style="{StaticResource Parca}" Content="Bugün"/>
+                <RadioButton x:Name="Hafta" GroupName="z" Style="{StaticResource Parca}" Content="7 gün"/>
+                <RadioButton x:Name="Tumu" GroupName="z" Style="{StaticResource Parca}" Content="Tümü" IsChecked="True"/>
+              </StackPanel></Border>
+            </DockPanel>
+          </StackPanel>
+          <Grid>
+            <ListBox x:Name="Liste" Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch" ItemContainerStyle="{StaticResource Satir}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Yakalanan pencereler">
+              <ListBox.ItemTemplate><DataTemplate><Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Image Source="{Binding Resim}" Width="26" Height="26" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding Simge}" FontFamily="{StaticResource Ikon}" FontSize="21" Width="26" TextAlignment="Center" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{StaticResource Soluk}"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <DockPanel LastChildFill="False">
+                    <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource Ikon}" Foreground="{StaticResource Uyari}" Visibility="{Binding UyariVar}" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Bakmaya değer bir işaret var"/>
+                    <TextBlock Text="&#xE7ED;" FontFamily="{StaticResource Ikon}" Foreground="{StaticResource Soluk}" Visibility="{Binding Sessiz}" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Bildirimi kapalı"/>
+                    <TextBlock Text="&#xE73F;" FontFamily="{StaticResource Ikon}" Foreground="{StaticResource Soluk}" Visibility="{Binding Kucuk}" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Gelince küçültülüyor"/>
+                    <TextBlock Text="{Binding Baslik}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <TextBlock Text="{Binding Alt}" Foreground="{Binding AltRenk}" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Sag}" HorizontalAlignment="Right" FontSize="13.5"/>
+                  <TextBlock Text="{Binding SagAlt}" HorizontalAlignment="Right" Foreground="{StaticResource Soluk}" FontSize="12.5" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Grid></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="ListeBos" Foreground="{StaticResource Soluk}" TextWrapping="Wrap" TextAlignment="Center" Margin="30,60" Visibility="Collapsed"/>
+          </Grid>
+        </DockPanel>
+
+        <Border Grid.Column="1" Background="{StaticResource Yuzey}" CornerRadius="12,0,0,0">
+          <Grid>
+            <StackPanel x:Name="Bos" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="400" Margin="30">
+              <TextBlock Text="Henüz siyah pencere gelmedi" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+              <TextBlock Text="Pencere gelince kimin açtığını ve nasıl çözeceğini burada görürsün. Program kapalıyken gelenler için ayarlardan nöbetçiyi aç." Foreground="{StaticResource Soluk}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,20" LineHeight="20"/>
+              <Button x:Name="Dene" Style="{StaticResource Ana}" Content="Deneme penceresi aç" HorizontalAlignment="Center"/>
+              <Button x:Name="OlasiGit" Style="{StaticResource Baglanti}" Content="Olası açanlara bak" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+              <Button x:Name="KontrolGit" Style="{StaticResource Baglanti}" Content="Bilgisayarı kontrol et" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+            </StackPanel>
+
+            <ScrollViewer x:Name="Detay" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed">
+              <StackPanel Margin="28,24,24,28">
+                <TextBlock x:Name="DTur" Foreground="{StaticResource Soluk}"/>
+                <TextBox x:Name="DBaslik" Style="{StaticResource Metin}" FontSize="24" FontWeight="SemiBold" Margin="-2,2,0,0"/>
+                <TextBlock x:Name="DCumle" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="20"/>
+
+                <TextBlock x:Name="DNedir" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="20" Foreground="{StaticResource Soluk}"/>
+
+                <Border x:Name="DUyari" Background="{StaticResource UyariZemin}" CornerRadius="8" Padding="14,12" Margin="0,16,0,0">
+                  <StackPanel>
+                    <TextBlock x:Name="DUyariYazi" Foreground="{StaticResource Uyari}" TextWrapping="Wrap" LineHeight="20"/>
+                    <TextBlock Text="Zararlı olduğu anlamına gelmez, tanımıyorsan araştırmaya değer." Foreground="{StaticResource Yazi}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                  </StackPanel>
+                </Border>
+
+                <Border Background="{StaticResource Ust}" CornerRadius="8" Padding="16,13" Margin="0,18,0,0"><DockPanel>
+                  <TextBlock x:Name="SonucSimge" FontFamily="{StaticResource Ikon}" FontSize="19" Margin="0,1,13,0" VerticalAlignment="Top"/>
+                  <StackPanel>
+                    <TextBlock x:Name="SonucBaslik" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBox x:Name="SonucYazi" Style="{StaticResource Metin}" Margin="-2,4,0,0"/>
+                  </StackPanel>
+                </DockPanel></Border>
+
+                <TextBlock x:Name="CozumBaslik" Style="{StaticResource Bolum}" Margin="0,24,0,10" Text="Nasıl çözerim"/>
+                <ItemsControl x:Name="Cozumler" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate>
+                  <Border BorderBrush="{StaticResource Cizgi}" BorderThickness="0,0,0,1" Padding="0,0,0,13" Margin="0,0,0,13"><Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding No}" FontWeight="SemiBold" Foreground="{StaticResource Yesil}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Baslik}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Yazi}" Foreground="{StaticResource Soluk}" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="19"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="{Binding Dugme}" Command="{Binding Eylem}" Style="{Binding Bicim}" Visibility="{Binding DugmeVar}" Margin="16,0,0,0" VerticalAlignment="Center" MinWidth="120"/>
+                  </Grid></Border>
+                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+
+                <WrapPanel x:Name="Dugmeler" Margin="0,10,0,-8">
+                  <Button x:Name="YerDugme" Content="Dosyanın yerini aç" Margin="0,0,8,8"/>
+                  <Button x:Name="WebDugme" Content="İnternette ara" Margin="0,0,8,8"/>
+                  <Button x:Name="KopyaDugme" Content="Kopyala" Margin="0,0,8,8"/>
+                </WrapPanel>
+
+                <Border x:Name="Secenekler" Background="{StaticResource Ust}" CornerRadius="8" Padding="14,5" Margin="0,18,0,0"><StackPanel>
+                  <CheckBox x:Name="SBildir" Content="Bu gelince bildir"/>
+                  <CheckBox x:Name="SKucult"><StackPanel>
+                    <TextBlock Text="Gelince kendiliğinden küçült"/>
+                    <TextBlock Text="Pencere görev çubuğuna iner, çalışmayı sürdürür." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
+                  </StackPanel></CheckBox>
+                </StackPanel></Border>
+
+                <TextBlock x:Name="KomutBaslik" Style="{StaticResource Bolum}" Text="Ne çalıştı"/>
+                <ItemsControl x:Name="Komutlar"><ItemsControl.ItemTemplate><DataTemplate>
+                  <Border Background="{StaticResource Zemin}" CornerRadius="7" Padding="12,9" Margin="0,0,0,6"><DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Sag}" Foreground="{StaticResource Soluk}" Margin="14,0,0,0"/>
+                    <TextBox Style="{StaticResource Metin}" Text="{Binding Yazi, Mode=OneTime}" FontFamily="{StaticResource Kod}" FontSize="12.5"/>
+                  </DockPanel></Border>
+                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+
+                <StackPanel x:Name="SaatBolum">
+                  <TextBlock x:Name="SaatBaslik" Style="{StaticResource Bolum}"/>
+                  <ItemsControl x:Name="Saatler" Height="54"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                      <Border Background="Transparent" ToolTip="{Binding Ipucu}" ToolTipService.InitialShowDelay="100"><Border Height="{Binding Boy}" Background="{Binding Renk}" CornerRadius="2" VerticalAlignment="Bottom" Margin="2,0"/></Border>
+                    </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                  <DockPanel Margin="2,6,2,0"><TextBlock x:Name="SaatSol" Foreground="{StaticResource Soluk}" FontSize="12"/><TextBlock x:Name="SaatSag" Foreground="{StaticResource Soluk}" FontSize="12" HorizontalAlignment="Right"/></DockPanel>
+                </StackPanel>
+
+                <TextBlock x:Name="ZincirBaslik" Style="{StaticResource Bolum}" Text="Kim kimi açtı"/>
+                <ItemsControl x:Name="Zincir"><ItemsControl.ItemTemplate><DataTemplate><Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Rectangle Width="2" Fill="{StaticResource Cizgi}" HorizontalAlignment="Left" Margin="5,12,0,-6" Visibility="{Binding Cizgi}"/>
+                  <Ellipse Width="12" Height="12" Fill="{Binding Renk}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,4,0,0"/>
+                  <StackPanel Grid.Column="1" Margin="0,0,0,14">
+                    <TextBlock><Run Text="{Binding Ad, Mode=OneTime}" FontWeight="SemiBold"/><Run Text="{Binding Rol, Mode=OneTime}" Foreground="{StaticResource Soluk}"/></TextBlock>
+                    <TextBox Style="{StaticResource Metin}" Text="{Binding Komut, Mode=OneTime}" Visibility="{Binding KomutVar}" Foreground="{StaticResource Soluk}" FontFamily="{StaticResource Kod}" FontSize="12" MaxLines="4" Margin="-2,3,0,0"/>
+                  </StackPanel>
+                </Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <Button x:Name="OnceDugme" Style="{StaticResource Baglanti}" Margin="20,-4,0,0"/>
+
+                <TextBlock x:Name="BilgiBaslik" Style="{StaticResource Bolum}" Text="Bilgiler"/>
+                <ItemsControl x:Name="Bilgiler"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,0,0,7">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding Sag}" Foreground="{StaticResource Soluk}"/>
+                  <TextBox Grid.Column="1" Style="{StaticResource Metin}" Text="{Binding Yazi, Mode=OneTime}"/>
+                </Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <Popup x:Name="Ayarlar" PlacementTarget="{Binding ElementName=AyarDugme}" Placement="Bottom" HorizontalOffset="-290" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+        <Border Background="{StaticResource Ust}" BorderBrush="{StaticResource Cizgi}" BorderThickness="1" CornerRadius="10" Padding="18,12" Width="326">
+          <StackPanel>
+            <CheckBox x:Name="ABildirim" Content="Pencere gelince bildir"/>
+            <CheckBox x:Name="ATamEkran" Content="Oyunda ve tam ekranda bildirme"/>
+            <CheckBox x:Name="ABaslangic" Content="Windows ile başlat"/>
+            <CheckBox x:Name="ANobetci"><StackPanel>
+              <TextBlock Text="Kapalıyken de kaydet"/>
+              <TextBlock Text="Küçük bir nöbetçi arkada izler, Windows ile kendisi başlar." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
+            </StackPanel></CheckBox>
+            <Border Height="1" Background="{StaticResource Cizgi}" Margin="0,8"/>
+            <Button x:Name="ADene" Style="{StaticResource Baglanti}" Content="Deneme penceresi aç" Margin="-6,0"/>
+            <Button x:Name="AZamanlayici" Style="{StaticResource Baglanti}" Content="Görev Zamanlayıcı'yı aç" Margin="-6,0"/>
+            <Button x:Name="AKlasor" Style="{StaticResource Baglanti}" Content="Kayıt klasörünü aç" Margin="-6,0"/>
+            <Button x:Name="ASil" Style="{StaticResource Baglanti}" Foreground="#FF8A80" Content="Bütün kayıtları sil" Margin="-6,0"/>
+            <Border Height="1" Background="{StaticResource Cizgi}" Margin="0,8"/>
+            <DockPanel><Button x:Name="ACikis" DockPanel.Dock="Right" Style="{StaticResource Baglanti}" Foreground="{StaticResource Yazi}" Content="Programdan çık" Margin="0,0,-6,0"/>
+              <Button x:Name="ASite" Style="{StaticResource Baglanti}" Content="talkdedsec.com" Margin="-6,0"/></DockPanel>
+            <Button x:Name="AGithub" Style="{StaticResource Baglanti}" Content="github.com/Talkdedsec" Margin="-6,0"/>
+          </StackPanel>
+        </Border>
+      </Popup>
+    </Grid>
+
+    <Grid x:Name="Soru" Background="#B0000000" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Background="{StaticResource Ust}" CornerRadius="12" Padding="26,22" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="30">
+        <StackPanel>
+          <TextBlock x:Name="SoruBaslik" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="SoruYazi" Foreground="{StaticResource Soluk}" TextWrapping="Wrap" Margin="0,8,0,20" LineHeight="20"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="SoruHayir" Content="Vazgeç" Background="{StaticResource Ustune}"/>
+            <Button x:Name="SoruEvet" Style="{StaticResource Ana}" Margin="8,0,0,0"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

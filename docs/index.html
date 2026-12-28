@@ -1,383 +1,148 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-tr="wymcmd — o konsol penceresi neden açıldı?">wymcmd — why did that console window open?</title>
-<meta name="description" content="A console flashed on screen and vanished. wymcmd names the scheduled task, registry key, service or click that started it, reconstructed from what Windows already recorded. Nothing resident.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>wymcmd: açılıp kapanan siyah pencereyi kim açtı?</title>
+<meta name="description" content="Bir an görünüp kapanan siyah cmd penceresini yakalar; ne çalıştığını, kimin açtığını ve nasıl durduracağını Türkçe söyler. Windows için ücretsiz.">
 <link rel="canonical" href="https://talkdedsec.github.io/tlk-wymcmd/">
+<link rel="alternate" hreflang="tr" href="https://talkdedsec.github.io/tlk-wymcmd/">
+<link rel="alternate" hreflang="en" href="https://talkdedsec.github.io/tlk-wymcmd/en/">
+<meta name="theme-color" content="#B6FF00">
 <meta property="og:type" content="website">
-<meta property="og:title" content="wymcmd">
-<meta property="og:description" content="Which scheduled task, registry key, service or click opened that console window — answered after the fact, with nothing running in the background.">
-<meta property="og:image" content="https://talkdedsec.github.io/tlk-wymcmd/social-preview.png">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Siyah pencere açıldı, kapandı. Kimdi o?">
+<meta property="og:description" content="wymcmd açılıp kapanan cmd penceresini yakalar, kimin açtığını ve nasıl durduracağını söyler.">
 <meta property="og:url" content="https://talkdedsec.github.io/tlk-wymcmd/">
+<meta property="og:image" content="https://talkdedsec.github.io/tlk-wymcmd/img/paylas.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d1117'/><path d='M8 11l5 5-5 5' stroke='%2314e39a' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/><path d='M17 21h7' stroke='%2314e39a' stroke-width='2.6' stroke-linecap='round'/></svg>">
-<style>
-  :root{
-    --bg:#080a0d; --panel:#0e1218; --line:#1d242d; --ink:#e6edf3; --mute:#8b96a4;
-    --accent:#14e39a; --amber:#f5a623; --radius:14px;
-    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  }
-  *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
-  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);
-       -webkit-font-smoothing:antialiased}
-  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
-    background:radial-gradient(58rem 30rem at 82% -14%,rgba(20,227,154,.09),transparent 60%),
-               radial-gradient(44rem 26rem at 4% 4%,rgba(245,166,35,.06),transparent 62%)}
-  .wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:0 24px}
-  a{color:var(--accent);text-decoration:none}
-  a:hover{text-decoration:underline}
-  code,kbd{font-family:var(--mono);font-size:.9em}
-
-  header{padding:64px 0 8px}
-  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;
-           color:var(--mute)}
-  h1{font-size:clamp(2.2rem,5.6vw,3.4rem);line-height:1.06;margin:14px 0 0;letter-spacing:-.03em;
-     font-weight:700}
-  h1 em{font-style:normal;color:var(--accent)}
-  .lede{font-size:clamp(1.05rem,2.4vw,1.28rem);color:#c2ccd8;max-width:58ch;margin:20px 0 0}
-  .facts{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 0;padding:0;list-style:none}
-  .facts li{font-family:var(--mono);font-size:12.5px;color:var(--mute);
-            border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:#0c1015}
-
-  .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:30px 0 0}
-  .btn{display:inline-flex;align-items:center;gap:9px;font-weight:600;font-size:15px;
-       padding:13px 22px;border-radius:11px;border:1px solid transparent}
-  .btn-main{background:var(--accent);color:#04120c}
-  .btn-main:hover{background:#3bf0ae;text-decoration:none}
-  .btn-ghost{border-color:var(--line);color:var(--ink);background:#0c1015}
-  .btn-ghost:hover{border-color:#2c3742;text-decoration:none}
-  .cta small{color:var(--mute);font-size:13px;font-family:var(--mono)}
-
-  .term{margin:44px 0 0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
-        background:#0a0e13;box-shadow:0 24px 70px -30px rgba(0,0,0,.95)}
-  .term-bar{display:flex;align-items:center;gap:7px;padding:11px 15px;border-bottom:1px solid var(--line);
-            background:#0d1219}
-  .dot{width:10px;height:10px;border-radius:50%;background:#222c36}
-  .term-title{margin-left:8px;font-family:var(--mono);font-size:12px;color:var(--mute)}
-  .term pre{margin:0;padding:20px;overflow-x:auto;font-family:var(--mono);font-size:13px;
-            line-height:1.72;color:#c6d2de}
-  .p{color:var(--accent)}
-  .k{color:var(--mute)}
-  .hi{color:#fff;font-weight:600}
-  .warn{color:var(--amber)}
-
-  .shot{margin:24px 0 0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
-        background:var(--panel)}
-  .shot img{display:block;width:100%;height:auto}
-  figcaption{color:var(--mute);font-size:13.5px;padding:14px 18px;border-top:1px solid var(--line)}
-
-  section{padding:56px 0 0}
-  h2{font-size:1.45rem;letter-spacing:-.015em;margin:0 0 16px}
-  h3{font-size:1.02rem;margin:0 0 6px;letter-spacing:-.01em}
-  p{margin:0 0 14px;color:#c6d0da}
-  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(248px,1fr))}
-  .card{border:1px solid var(--line);border-radius:var(--radius);padding:20px;background:var(--panel)}
-  .card p{margin:0;font-size:14.5px;color:var(--mute);line-height:1.6}
-
-  pre.plain{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
-      padding:16px 18px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;
-      color:#c6d2de}
-  .install{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
-  .install h3{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
-              color:var(--mute);margin-bottom:10px}
-
-  table{width:100%;border-collapse:collapse;font-size:14.5px;display:block;overflow-x:auto}
-  th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600;
-     white-space:nowrap}
-  td:first-child{color:var(--ink);font-weight:600;white-space:nowrap}
-  td:nth-child(2){text-align:center;font-family:var(--mono);font-size:13px;white-space:nowrap}
-  td:last-child{color:var(--mute)}
-  .none{color:var(--accent)}
-  .yes{color:var(--amber)}
-  @media (max-width:640px){
-    table{display:table;overflow:visible}
-    thead{display:none}
-    tr{display:block;padding:14px 0;border-bottom:1px solid var(--line)}
-    td{display:block;padding:2px 0;border:0}
-    td:first-child{white-space:normal}
-    td:nth-child(2){text-align:left}
-    td:nth-child(2)::before{content:"Resident: ";color:var(--mute)}
-    html[lang="tr"] td:nth-child(2)::before{content:"Arka planda: "}
-  }
-
-  .note{border-left:2px solid var(--accent);padding:2px 0 2px 18px;margin:22px 0 0;color:var(--mute);
-        font-size:14.5px}
-  .note strong{color:var(--ink)}
-
-  footer{margin:72px 0 0;border-top:1px solid var(--line);padding:26px 0 60px;color:var(--mute);
-         font-size:14px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
-  footer a{color:var(--mute)}
-  footer .sep{opacity:.4}
-  .replay{margin-left:auto;font:500 12px var(--mono);color:var(--accent);background:none;border:1px solid rgba(20,227,154,.35);border-radius:7px;padding:4px 10px;cursor:pointer}
-  .replay:hover{background:rgba(20,227,154,.08)}
-  .replay:disabled{opacity:.5;cursor:default}
-  .flash{position:fixed;left:50%;top:38%;z-index:100;width:min(560px,86vw);transform:translate(-50%,-50%);background:#0c0c0c;border:1px solid #3a3a3a;box-shadow:0 30px 80px rgba(0,0,0,.7);font:13px Consolas,monospace;color:#cfcfcf;pointer-events:none}
-  .flash b{display:block;padding:6px 10px;background:#1f1f1f;color:#ddd;font-weight:400}
-  .flash span{display:block;padding:10px 12px 40px}
-</style>
-<style>
-  .lang-toggle{position:fixed;top:14px;right:14px;z-index:20;font:600 12px/1 var(--mono,ui-monospace,monospace);
-    letter-spacing:.08em;padding:9px 12px;border-radius:999px;border:1px solid var(--line,#2a2a2a);
-    background:var(--panel,#111);color:var(--ink,#eee);cursor:pointer}
-  .lang-toggle:hover{border-color:var(--accent,#888)}
-</style>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="img/apple.png">
+<link rel="stylesheet" href="stil.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"wymcmd","operatingSystem":"Windows 11","applicationCategory":"UtilitiesApplication","inLanguage":"tr","softwareVersion":"2.0.0","description":"Açılıp kapanan siyah cmd pencerelerini yakalar, kimin açtığını ve nasıl durdurulacağını söyler.","url":"https://talkdedsec.github.io/tlk-wymcmd/","offers":{"@type":"Offer","price":"0","priceCurrency":"TRY"},"author":{"@type":"Organization","name":"Talkdedsec","url":"https://talkdedsec.com","sameAs":["https://github.com/Talkdedsec"]}}
+</script>
 </head>
 <body>
-<div class="wrap">
+<a class="atla" href="#icerik">İçeriğe geç</a>
 
-<header>
-  <div class="eyebrow">Talkdedsec · Windows 10 / 11</div>
-  <h1 data-tr="Bir konsol parladı ve kayboldu. Onu &lt;em&gt;bir şey&lt;/em&gt; açtı.">A console flashed and vanished. <em>Something</em> opened it.</h1>
-  <p class="lede" data-tr="Sen bakana kadar Görev Yöneticisi çoktan boşalmış oluyor. Process Monitor bir şeyin çalıştığını &lt;em&gt;söylüyor&lt;/em&gt;, &lt;em&gt;neden&lt;/em&gt; çalıştığını asla söylemiyor. wymcmd arkasındaki zamanlanmış görevi, kayıt defteri anahtarını, servisi, belgeyi ya da tıklamayı adıyla söylüyor — wymcmd&#x27;nin kendisi çalışmıyorken olan açılışlar dahil.">Task Manager is already empty by the time you look. Process Monitor tells you
-     <em>that</em> something ran, never <em>why</em>. wymcmd names the scheduled task, registry key,
-     service, document or click behind it — including launches that happened while wymcmd itself
-     was not running.</p>
-  <ul class="facts">
-    <li data-tr="arka planda süreç yok">nothing resident</li>
-    <li data-tr="telemetri yok">no telemetry</li>
-    <li data-tr="hesap yok">no account</li>
-    <li data-tr="bulut yok">no cloud</li>
-    <li data-tr="CLI + pencere">CLI + window</li>
-    <li>EN / TR</li>
-  </ul>
-  <div class="cta">
-    <a class="btn btn-main" href="https://github.com/Talkdedsec/tlk-wymcmd/releases/latest" data-tr="Windows için indir">Download for Windows</a>
-    <a class="btn btn-ghost" href="https://github.com/Talkdedsec/tlk-wymcmd" data-tr="GitHub&#x27;da kaynak kodu">Source on GitHub</a>
-    <small data-tr="ücretsiz · x64 ve arm64">free · x64 and arm64</small>
-  </div>
-</header>
+<div class="yesil">
+  <header class="ic">
+    <a class="ad" href="#"><span class="rozet"><img src="img/logo.svg" alt="" width="34" height="34"></span>wymcmd</a>
+    <nav aria-label="Sayfa">
+      <a href="#cozum">Çözümler</a>
+      <a href="#nobetci">Nöbetçi</a>
+      <a href="#sorular">Sorular</a>
+      <a href="en/" lang="en" hreflang="en">English</a>
+      <a href="https://github.com/Talkdedsec/tlk-wymcmd">GitHub</a>
+    </nav>
+  </header>
 
-<div class="term">
-  <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>
-    <span class="term-title">wymcmd why last</span><button class="replay" type="button" data-tr="&#9654; tekrar yaşat">&#9654; live it again</button></div>
-<pre><span class="k">&gt;</span> <span class="p">wymcmd why last</span>
+  <main id="icerik" class="ic kapak">
+    <div class="soz">
+      <h1>Siyah pencere açıldı, kapandı. Kimdi o?</h1>
+      <p>wymcmd o pencereyi kapansa bile yakalar. Ne çalıştığını, kimin açtığını ve nasıl durduracağını söyler.</p>
+      <div class="dugmeler">
+        <a class="dugme" href="https://github.com/Talkdedsec/tlk-wymcmd/releases/latest">Windows için indir</a>
+        <button class="dugme bos" id="tekrar" type="button">Bir pencere aç</button>
+      </div>
+      <p class="kucuk">Ücretsiz. Kurulum ve yönetici izni istemez. Sürüm 2; <a href="#v1">v1 artık güncellenmiyor</a>.</p>
+    </div>
 
-<span class="hi">cmd.exe</span>  (pid 24188)
-<span class="p">Scheduled task \Microsoft\Windows\UpdateOrchestrator\Reboot started it -&gt; svchost.exe -&gt; cmd.exe</span>
-
-started        Monday, 24 August 2026 03:11:04  (7 hours ago)
-lifetime       42 ms
-image          C:\Windows\System32\cmd.exe
-command        cmd.exe /c shutdown /r /f /t 0
-signature      signed by Microsoft Windows
-window         <span class="warn">hidden / no window</span>
-launched by    Scheduled Task: \Microsoft\Windows\UpdateOrchestrator\Reboot
-confidence     certain
-evidence       BlackBox, SecurityLog, TaskLog
-
-<span class="k">execution history</span>
-  Prefetch     24.08.2026 03:11  (7 hours ago)
-  UserAssist   21.08.2026 19:40  (3 days ago)  12 runs
-
-risk: 25/100
-  <span class="warn">+25</span>  no visible window</pre>
+    <div class="sahne" id="sahne">
+      <div class="iz" aria-hidden="true"><span>Buradaydı, <b id="sure">0,6</b> saniye</span></div>
+      <div class="cmd" aria-hidden="true">
+        <div class="cubuk"><i></i><span>C:\Windows\system32\cmd.exe</span><b>─</b><b>☐</b><b>✕</b></div>
+        <pre id="komut">C:\Araclar&gt;yedekle.bat</pre>
+      </div>
+      <div class="bildirim" role="status">
+        <small id="kez">Siyah pencere açtı, 9. kez</small>
+        <strong id="kim">Dosya Yedekleme</strong>
+        <span id="tur">Zamanlanmış görev, 30 dakikada bir</span>
+        <a href="#cozum">Nasıl çözerim</a>
+      </div>
+    </div>
+  </main>
 </div>
 
-<figure class="shot">
-  <img src="img/gui-en.png" alt="The wymcmd window showing live launches, the ancestor chain, the decoded command line and a risk score." data-tr-src="img/gui-tr.png" data-tr-alt="wymcmd penceresi: canlı açılışlar, üst zincir, çözülmüş komut satırı ve risk puanı.">
-  <figcaption data-tr="Aynı motor, farklı bir yüz. &lt;strong&gt;Zaman çizelgesi&lt;/strong&gt; bir anı tüm kaynaklardan yeniden kuruyor, &lt;strong&gt;Kurallar&lt;/strong&gt; her kuralın kaç kez tetiklenmiş olacağını gösteriyor ve seçili açılıştan yeni bir kural yazabiliyor, &lt;strong&gt;İstatistikler&lt;/strong&gt; geçmişindeki kalıpları çıkarıyor, &lt;strong&gt;Kaynaklar&lt;/strong&gt; Windows kaydını açıp kapatıyor, &lt;strong&gt;Dışa aktar&lt;/strong&gt; da baktığın şeyi CSV, JSON satırları ya da rapor olarak yazıyor.">The same engine with a different face. <strong>Timeline</strong> rebuilds a moment from
-    every source, <strong>Rules</strong> shows how often each rule would have fired and can write one
-    from the selected launch, <strong>Stats</strong> reads the patterns out of your history,
-    <strong>Sources</strong> turns the Windows recording on or off, and <strong>Export</strong> writes
-    what you are looking at as CSV, JSON lines or a report.</figcaption>
-</figure>
-
-<section>
-  <h2 data-tr="Arka planda hiçbir şey çalışmıyor">Nothing runs in the background</h2>
-  <p data-tr="Bu eksik bir özellik değil, bir tasarım kararı. wymcmd&#x27;nin ne olduğunu öğrenmesinin beş yolu var ve yalnızca sonuncusu arka planda çalışan bir süreç — o da kapalı geliyor.">That is a design decision, not a missing feature. There are five ways for wymcmd to know what
-     happened, and only the last one is a resident process — it ships disabled.</p>
-  <table>
-    <thead><tr><th data-tr="Mod">Mode</th><th data-tr="Arka planda">Resident</th><th data-tr="Ne kazanırsın">What you get</th></tr></thead>
-    <tbody>
-      <tr><td data-tr="Adli inceleme &lt;span style=&quot;font-weight:400;color:var(--mute)&quot;&gt;— varsayılan&lt;/span&gt;">Forensic <span style="font-weight:400;color:var(--mute)">— default</span></td>
-          <td class="none" data-tr="yok">none</td>
-          <td data-tr="Geçmişi Windows&#x27;un zaten kaydettiklerinden yeniden kuruyor: Security günlüğü 4688/4689, Sysmon, Görev Zamanlayıcı, PowerShell betik blokları, Prefetch, BAM, UserAssist">Rebuilds history from what Windows already recorded: Security log 4688/4689, Sysmon,
-              Task Scheduler, PowerShell script blocks, Prefetch, BAM, UserAssist</td></tr>
-      <tr><td data-tr="Kara kutu &lt;span style=&quot;font-weight:400;color:var(--mute)&quot;&gt;— önerilen&lt;/span&gt;">Black box <span style="font-weight:400;color:var(--mute)">— recommended</span></td>
-          <td class="none" data-tr="yok">none</td>
-          <td data-tr="&lt;em&gt;Windows&#x27;un kendisinin&lt;/em&gt; çalıştırdığı iki ETW AutoLogger, boyutu sınırlı döngüsel dosyalara yazıyor — komut satırları dahil. Bellekte bizden hiçbir süreç yok, boştayken işlemci kullanımı yok ve açtığın anda kayda başlıyor">Two ETW AutoLoggers that <em>Windows itself</em> runs, writing into capped circular
-              files — command lines included. No process of ours in memory, no CPU while idle, and it
-              starts recording the moment you enable it</td></tr>
-      <tr><td data-tr="Canlı">Live</td><td class="none" data-tr="yalnızca açıkken">only while open</td>
-          <td data-tr="&lt;code&gt;wymcmd watch&lt;/code&gt; ya da pencere açıkken gerçek zamanlı çekirdek izleme">Real-time kernel tracing while <code>wymcmd watch</code> or the window is open</td></tr>
-      <tr><td data-tr="Tuzak">Trap</td><td class="none" data-tr="süresi dolana kadar">until it expires</td>
-          <td data-tr="“Bir daha olursa yakala”, süreli; süresi dolunca kendini kapatıyor">“Catch it if it happens again”, with a deadline; it closes itself</td></tr>
-      <tr><td data-tr="Bekçi servisi">Watchdog service</td><td class="yes" data-tr="evet, isteğe bağlı">yes, opt-in</td>
-          <td data-tr="Bunu isteyenler için günün her saati kural uygulama">Round-the-clock rule enforcement, for people who want it</td></tr>
-    </tbody>
-  </table>
-  <p class="note" data-tr="Senden habersiz hiçbir şey açılmıyor. Makinede değişiklik yapan tek komutlar &lt;code&gt;sources enable&lt;/code&gt; ve &lt;code&gt;blackbox on&lt;/code&gt;; ikisi de açıkça çalıştırılıyor ve &lt;code&gt;wymcmd uninstall --purge&lt;/code&gt; her şeyi eski haline getiriyor.">Nothing is enabled behind your back. <code>sources enable</code> and
-    <code>blackbox on</code> are the only commands that change the machine, both are explicit, and
-    <code>wymcmd uninstall --purge</code> puts everything back.</p>
+<section class="koyu">
+  <div class="ic ekran">
+    <h2>Adını, sebebini ve çözümünü aynı yerde görürsün</h2>
+    <img src="img/ekran.png" loading="lazy" width="1656" height="1108" alt="Program ekranı: solda pencereleri açanlar, sağda Dosya Yedekleme görevinin hatayla kapandığı ve sırayla denenecek çözümler yazıyor.">
+    <p class="not">Ekrandaki kayıtlar örnektir.</p>
+    <dl class="uclu">
+      <div><dt>Kim açtı</dt><dd>Program, zamanlanmış görev, Windows hizmeti ya da başlangıç programı. Kimin kimi açtığını adım adım gösterir.</dd></div>
+      <div><dt>Ne oldu</dt><dd>İşini bitirip mi kapandı, hata mı verdi? Hata kodunu düz Türkçe açıklar, düzenli geliyorsa aralığını yazar.</dd></div>
+      <div><dt>Çözüldü mü</dt><dd>Çözümü uyguladıktan sonra takip eder. Pencere yine gelirse “Çözüm yetmedi” der, gelmezse “Çözüldü”.</dd></div>
+    </dl>
+  </div>
 </section>
 
-<section>
-  <h2 data-tr="Neleri çözüyor">What it figures out</h2>
-  <div class="grid">
-    <div class="card">
-      <h3 data-tr="Onu kim başlattı">Who started it</h3>
-      <p data-tr="Çoktan kapanmış üst süreçler dahil tüm üst zincir — &lt;code&gt;svchost.exe&lt;/code&gt;&#x27;de durmak yerine gerçek sebebe kadar çözülüyor.">The full ancestor chain, including parents that exited long ago — resolved to the real
-         cause rather than stopping at <code>svchost.exe</code>.</p>
+<section class="acik" id="cozum">
+  <div class="ic">
+    <h2>Çözüm, pencereyi kimin açtığına bağlı</h2>
+    <ul class="liste">
+      <li><h3>Zamanlanmış görev</h3><p><b>Penceresiz yap.</b> Görev işini yapmaya devam eder, siyah pencere görünmez. İstersen görevi tamamen kapatır, sonra eski hâline döndürürsün.</p></li>
+      <li><h3>Başlangıç programı</h3><p><b>Başlangıçtan çıkar.</b> Senin hesabına kayıtlı olanı tek tuşla kapatır, aynı yerden geri açarsın. Ötekiler için Windows'un ayar ekranına götürür.</p></li>
+      <li><h3>Kendi açtığın dosya</h3><p><b>Açık tutarak çalıştır.</b> Çift tıkladığın .bat hemen kapanıyorsa aynı komutu bir daha çalıştırır, pencere kapanmaz ve hatayı okursun.</p></li>
+      <li><h3>Başka bir program</h3><p><b>Kendiliğinden küçült.</b> Programı kaldıramıyorsan penceresi gelir gelmez görev çubuğuna iner. İşi yarıda kalmaz, ama çok hızlı kapananlar yine bir an görünebilir.</p></li>
+      <li><h3>Windows hizmeti</h3><p><b>Yerini gösterir.</b> Hizmetin adını verir, nereden bulup durduracağını anlatır.</p></li>
+      <li><h3>Şüpheli bir komut</h3><p><b>İşaretler.</b> Gizlenmiş ya da internetten dosya indiren komutları gösterir ve Windows Güvenliği taramasını açar. Kendisi virüs programı değildir.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="koyu" id="nobetci">
+  <div class="ic ikili">
+    <div>
+      <h2>Program kapalıyken nöbetçi bakar</h2>
+      <p>Ayarlardan açtığın küçük bir kaydedici, sen programı kapatınca devralır. Windows ile kendisi başlar. Programı açtığında kapalıyken gelenler listede hazır olur, nöbetçi de uyur.</p>
+      <p>İlk kurulumda kapalı gelir. Kapatırsan dosyası da başlangıç kaydı da silinir.</p>
     </div>
-    <div class="card">
-      <h3 data-tr="Neden başladı">Why it started</h3>
-      <p data-tr="Adıyla zamanlanmış görev, Run anahtarı, Başlangıç klasörü, servis, WMI aboneliği, Image File Execution Options, yükleyici, Office belgesi, tarayıcı indirmesi, bir terminal ya da senin çift tıklaman.">Scheduled task by name, Run key, Startup folder, service, WMI subscription, Image File
-         Execution Options, installer, Office document, browser download, a terminal, or you
-         double-clicking.</p>
-    </div>
-    <div class="card">
-      <h3 data-tr="Gerçekte neyi çalıştırdı">What it actually ran</h3>
-      <p data-tr="&lt;code&gt;-EncodedCommand&lt;/code&gt; çözülüp gerçek betiğe dönüştürülüyor, &lt;code&gt;cmd /c&lt;/code&gt; açılıyor, betik bloğu PowerShell günlüğünden geri alınıyor."><code>-EncodedCommand</code> decoded into the real script, <code>cmd /c</code> unwrapped,
-         the script block recovered from PowerShell logging.</p>
-    </div>
-    <div class="card">
-      <h3 data-tr="Penceresi var mıydı">Whether it had a window</h3>
-      <p data-tr="Penceresiz bir konsol, bir şeyin görünmek istemediğinin en güçlü işareti. Katalogla imzalanmış Windows dosyaları doğru tanınıyor; sistem araçları asla yanlışlıkla imzasız diye işaretlenmiyor.">A console with no window is the strongest signal something did not want to be seen.
-         Catalog-signed Windows binaries are recognised properly, so system tools are never
-         mislabelled as unsigned.</p>
-    </div>
-    <div class="card">
-      <h3 data-tr="Burada alışıldık mı">Whether it is a regular here</h3>
-      <p data-tr="Prefetch çalışma sayısını ve son sekiz çalışma zamanını, BAM son çalışmanın tam anını, AmCache da bu makinenin dosyayı ilk kez kataloğa aldığı günü ve SHA-1 değerini veriyor.">Prefetch gives the run count and the last eight run times, BAM the exact last run, AmCache
-         the day this machine first catalogued the file and its SHA-1.</p>
-    </div>
-    <div class="card">
-      <h3 data-tr="Ne kadar endişelenmeli">How worried to be</h3>
-      <p data-tr="Gerekçelerini her zaman gösteren 0–100 arası bir puan ve kanıtların zaten ortaya koyduğu MITRE ATT&amp;amp;CK teknikleri. Hiçbir şey tahmin edilmiyor — bir teknik ancak arkasındaki bulgu eldeyse görünüyor.">A 0–100 score that always shows its reasons, plus the MITRE ATT&amp;CK techniques the
-         evidence already establishes. Nothing is inferred — a technique appears only where the
-         finding behind it is in hand.</p>
+    <dl class="olcu">
+      <div><dt>İzlerken işlemci</dt><dd>25 saniyede 0,05 sn</dd></div>
+      <div><dt>İzlerken bellek</dt><dd>4–8 MB</dd></div>
+      <div><dt>Program açıkken</dt><dd>Uyur</dd></div>
+    </dl>
+    <p class="not">20 çekirdekli bir Windows 11 bilgisayarda ölçüldü. Windows'un nöbetçiye ayırdığı toplam bellek 25 MB.</p>
+  </div>
+</section>
+
+<section class="acik" id="sorular">
+  <div class="ic sorular">
+    <h2>Sık sorulanlar</h2>
+    <div>
+      <details open><summary>Açılıp kapanan siyah pencere virüs mü?</summary><p>Çoğu zaman değil. Güncelleme, yedekleme ve bakım işleri de böyle pencere açar. Yine de tanımadığın bir şey çıkarsa araştırmaya değer; program şüpheli görünen komutları işaretler.</p></details>
+      <details><summary>Daha önce gelen pencereleri bulabilir mi?</summary><p>Hayır. Yalnız program ya da nöbetçi çalışırken gelenleri yakalar. Pencere ara sıra geliyorsa nöbetçiyi açıp bekle.</p></details>
+      <details><summary>Kayıtlarım bir yere gönderiliyor mu?</summary><p>Hayır. Kayıtlar bilgisayarında kalır: programın yanındaki <code>kayitlar</code> klasöründe, nöbetçininkiler program alana kadar kendi klasöründe. “İnternette ara” dersen tarayıcında yalnız programın ya da görevin adı aranır. Komutların içinde şifre geçebilir, bu yüzden kayıt klasörünü kimseyle paylaşma.</p></details>
+      <details><summary>Hangi Windows'ta çalışır?</summary><p>64 bit Windows 11'de denendi. Windows 10'da denenmedi.</p></details>
+      <details><summary>Göremediği bir şey var mı?</summary><p>Açık bir Terminal'e yeni sekme olarak gelenleri saymaz. Windows açılırken ilk saniyelerde gelen pencereyi kaçırabilir. Yönetici izniyle çalışan programların ve hizmetlerin açtığı pencerelerde henüz denenmedi.</p></details>
+      <details id="v1"><summary>Eski wymcmd (v1) ne oldu?</summary><p>v1 artık güncelleme almıyor; son sürümü 0.4.4. <a href="https://github.com/Talkdedsec/tlk-wymcmd/releases/tag/v0.4.4">İndirilebilir</a> kalıyor ve çalışmaya devam ediyor. v2 baştan yazılmış ayrı bir program, v1'in kayıtlarını almaz.</p></details>
+      <details><summary>Windows indirirken neden uyarabilir?</summary><p>Program dijital imzalı değil, bu yüzden Windows tanımadığını söyleyebilir. Kaynak kodu GitHub'da, istersen <code>derle.ps1</code> ile kendin derleyebilirsin.</p></details>
     </div>
   </div>
-  <p class="note" data-tr="&lt;strong&gt;Her sonuç kaynaklarını yanında taşıyor.&lt;/strong&gt; Tek bir iz üzerinden yapılmış bir tahmin ile doğrulanmış bir sonuç aynı görünmüyor; böylece harekete geçmeden önce bir kararın ne kadar ağırlık taşıdığını görebiliyorsun."><strong>Every result carries its sources.</strong> A single-artifact guess and a
-    corroborated conclusion do not look the same, so you can tell how much weight a verdict carries
-    before you act on it.</p>
 </section>
 
-<section>
-  <h2 data-tr="Hızlı başlangıç">Quickstart</h2>
-<pre class="plain">wymcmd install             <span class="k" data-tr="# PATH&#x27;e ekle (kullanıcı başına, yönetici gerekmez)"># put it on your PATH (per user, no administrator)</span>
-wymcmd doctor              <span class="k" data-tr="# neyin hazır, neyin eksik olduğunu gör"># see what is available, and what is missing</span>
-wymcmd sources enable      <span class="k" data-tr="# bir kerelik, yükseltilmiş, tamamen geri alınabilir"># one-time, elevated, fully reversible</span>
-wymcmd blackbox on         <span class="k" data-tr="# isteğe bağlı: bir daha hiçbir şeyi kaçırma, arka planda süreç yok"># optional: never miss anything again, nothing resident</span>
-wymcmd why last            <span class="k" data-tr="# o konsolu ne açtı?"># what opened that console?</span>
-wymcmd                     <span class="k" data-tr="# pencere"># the window</span></pre>
-</section>
-
-<section>
-  <h2 data-tr="Kurulum">Install</h2>
-  <div class="install">
-    <div>
-      <h3>Scoop</h3>
-      <pre class="plain">scoop bucket add tlk https://github.com/Talkdedsec/scoop-tlk
-scoop install tlk/wymcmd</pre>
-    </div>
-    <div>
-      <h3 data-tr="Ya da zip">Or the zip</h3>
-      <pre class="plain" data-tr="x64 ya da arm64 zip&#x27;i Releases&#x27;ten
-indir, aç, wymcmd&#x27;yi çalıştır.">Grab the x64 or arm64 zip from
-Releases, unpack, run wymcmd.</pre>
-    </div>
+<section class="yesil son">
+  <div class="ic">
+    <h2>Bir daha geldiğinde adını bil</h2>
+    <p>İndir, çift tıkla, ayarlardan “Kapalıyken de kaydet”i aç ve pencereyi bekle.</p>
+    <a class="dugme" href="https://github.com/Talkdedsec/tlk-wymcmd/releases/latest">Windows için indir</a>
   </div>
-  <p class="note" data-tr="&lt;strong&gt;SmartScreen ilk seferde uyaracak.&lt;/strong&gt; Exe kod imzalı değil. Her sürümle SHA-256 dosyaları geliyor; v0.3.1&#x27;den sonraki her sürümde ayrıca indirdiğin dosyayı onu üreten iş akışı çalışmasına bağlayan bir GitHub build attestation&#x27;ı var:"><strong>SmartScreen will warn you the first time.</strong> The binary is not
-    code-signed. Every release ships SHA-256 files, and every release after v0.3.1 carries a GitHub
-    build attestation tying the download to the workflow run that produced it:</p>
-  <pre class="plain">gh attestation verify wymcmd.exe --owner Talkdedsec</pre>
 </section>
 
-<section>
-  <h2 data-tr="Lisans">Licence</h2>
-  <p data-tr="Sahibi ya da yöneticisi olduğun her makinede kişisel ve şirket içi kullanım için ücretsiz. Kaynak kodu, aracın denetlenebilmesi için yayımlanıyor — olay günlüklerini okuyan bir programda asıl mesele bu — ama yayımlamak onu açık kaynak yapmıyor; yeniden dağıtım ve yeniden satış izni verilmiyor. Koşulların tamamı &lt;a href=&quot;https://github.com/Talkdedsec/tlk-wymcmd/blob/main/LICENSE&quot;&gt;LICENSE&lt;/a&gt; dosyasında.">Free for personal and internal use, on any machine you own or administer. The source is
-     published so the tool can be audited — that is the point of a program that reads your event
-     logs — but publishing it does not make it open source, and redistribution and resale are not
-     granted. The full terms are in
-     <a href="https://github.com/Talkdedsec/tlk-wymcmd/blob/main/LICENSE">LICENSE</a>.</p>
-</section>
-
-<footer>
-  <span>wymcmd · Why My CMD Opened</span>
-  <span class="sep">·</span>
-  <a href="https://github.com/Talkdedsec/tlk-wymcmd">GitHub</a>
-  <span class="sep">·</span>
-  <a href="https://github.com/Talkdedsec/tlk-wymcmd/releases" data-tr="Sürümler">Releases</a>
-  <span class="sep">·</span>
-  <a href="https://github.com/Talkdedsec/tlk-wymcmd/issues" data-tr="Hata bildir">Report a bug</a>
-  <span class="sep">·</span>
-  <a href="https://talkdedsec.com">talkdedsec.com</a>
+<footer class="koyu">
+  <div class="ic alt">
+    <a class="ad" href="https://talkdedsec.com"><img src="img/talkdedsec.svg" alt="" width="40" height="40">Talkdedsec</a>
+    <nav aria-label="Bağlantılar">
+      <a href="https://talkdedsec.com">talkdedsec.com</a>
+      <a href="https://github.com/Talkdedsec">github.com/Talkdedsec</a>
+      <a href="https://github.com/Talkdedsec/tlk-wymcmd">Kaynak kodu</a>
+    </nav>
+  </div>
 </footer>
-
-</div>
-<button class="lang-toggle" type="button" hidden></button>
-<script>
-// English is the page's source text; each translated element carries its
-// Turkish in data-tr. Turkish browsers get Turkish until the visitor picks.
-(() => {
-  const KEY = "tlk-wymcmd.language";
-  const root = document.documentElement;
-  const nodes = [...document.querySelectorAll("[data-tr]")];
-  const alts = [...document.querySelectorAll("[data-tr-alt]")];
-  const srcs = [...document.querySelectorAll("[data-tr-src]")];
-  nodes.forEach((n) => (n.dataset.en = n.innerHTML));
-  alts.forEach((n) => (n.dataset.enAlt = n.alt));
-  srcs.forEach((n) => (n.dataset.enSrc = n.getAttribute("src")));
-  const toggle = document.querySelector(".lang-toggle");
-  const apply = (lang) => {
-    root.lang = lang;
-    nodes.forEach((n) => (n.innerHTML = lang === "tr" ? n.dataset.tr : n.dataset.en));
-    alts.forEach((n) => (n.alt = lang === "tr" ? n.dataset.trAlt : n.dataset.enAlt));
-    srcs.forEach((n) => n.setAttribute("src", lang === "tr" ? n.dataset.trSrc : n.dataset.enSrc));
-    toggle.textContent = lang === "tr" ? "EN" : "TR";
-    toggle.lang = lang === "tr" ? "en" : "tr";
-    toggle.setAttribute("aria-label", lang === "tr" ? "Switch to English" : "Türkçeye geç");
-  };
-  let lang = null;
-  try { lang = localStorage.getItem(KEY); } catch {}
-  if (lang !== "en" && lang !== "tr")
-    lang = (navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
-  apply(lang);
-  toggle.hidden = false;
-  toggle.addEventListener("click", () => {
-    lang = lang === "tr" ? "en" : "tr";
-    try { localStorage.setItem(KEY, lang); } catch {}
-    apply(lang);
-  });
-})();
-</script>
-<script>
-// Re-live the moment: a console flashes for a few frames, then wymcmd names it.
-(() => {
-  const pre = document.querySelector('.term pre'), btn = document.querySelector('.replay');
-  if (!pre || !btn) return;
-  const lines = pre.innerHTML.split('\n');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  let run = 0;
-  btn.addEventListener('click', async () => {
-    const my = ++run;
-    btn.disabled = true;
-    if (!reduce) {
-      const f = document.createElement('div');
-      f.className = 'flash';
-      f.setAttribute('aria-hidden', 'true');
-      f.innerHTML = '<b>C:\\Windows\\System32\\cmd.exe</b><span>C:\\Windows\\system32&gt;_</span>';
-      document.body.append(f);
-      await wait(70);
-      f.remove();
-      await wait(650);
-    }
-    pre.innerHTML = '';
-    for (const l of lines) {
-      if (my !== run) return;
-      pre.innerHTML += (pre.innerHTML ? '\n' : '') + l;
-      if (!reduce) await wait(l.trim() ? 55 : 120);
-    }
-    btn.disabled = false;
-  });
-})();
-</script>
+<script src="sahne.js"></script>
 </body>
 </html>

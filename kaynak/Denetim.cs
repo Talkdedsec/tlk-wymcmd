@@ -1,0 +1,246 @@
+﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+
+namespace Wymcmd
+{
+    /// Bakmaya değer işaretler. Virüs taraması değildir.
+    static class Denetim
+    {
+        public const string Yok = "Yok";
+        static readonly Dictionary<string, string> onbellek = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        public static List<string> Komut(string k)
+        {
+            var l = new List<string>();
+            if (Var(k, @"(powershell|pwsh).*\s-e(nc?|ncodedcommand|c)?\s+[A-Za-z0-9+/=]{16,}")) l.Add("Komutun içeriği okunmasın diye şifrelenmiş gibi yazılmış.");
+            if (Var(k, @"downloadstring|downloadfile|invoke-webrequest|\biwr\b|start-bitstransfer|certutil.*-urlcache|mshta(\.exe)?""?\s+""?https?:|\bcurl(\.exe)?\b.*https?:")) l.Add("Komut internetten bir şey indiriyor.");
+            if (Var(k, @"\\(AppData\\Local\\Temp|Windows\\Temp|Users\\Public)\\|%temp%")) l.Add("Geçici ya da herkese açık klasördeki bir dosyayı kullanıyor.");
+            return l;
+        }
+
+        public static bool SupheliYer(string yol) { return Var(yol, @"\\(Temp|Downloads|Users\\Public)\\"); }
+
+        static bool Var(string k, string desen) { return Regex.IsMatch(k, desen, RegexOptions.IgnoreCase); }
+
+        public static string Imza(string yol)
+        {
+            if (string.IsNullOrEmpty(yol) || !File.Exists(yol)) return "";
+            string s;
+            lock (onbellek) if (onbellek.TryGetValue(yol, out s)) return s;
+            string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
+            uint sonuc = Dogrula(yol);
+            if (sonuc == 0) { s = "Geçerli"; try { s = Yayinci(X509Certificate.CreateFromSignedFile(yol).Subject) + " (geçerli)"; } catch { } }
+            else if (yol.StartsWith(win, StringComparison.OrdinalIgnoreCase)) s = "Windows klasöründeki dosya";
+            else if (sonuc == 0x800B0100) s = Yok;
+            else s = "Doğrulanamadı";
+            lock (onbellek) onbellek[yol] = s;
+            return s;
+        }
+
+        static string Yayinci(string konu)
+        {
+            var m = Regex.Match(konu, "CN=(\"([^\"]+)\"|[^,]+)");
+            return m.Success ? m.Groups[1].Value.Trim('"') : konu;
+        }
+
+        static uint Dogrula(string yol)
+        {
+            var d = new WTFile { boy = (uint)Marshal.SizeOf(typeof(WTFile)), yol = yol };
+            IntPtr pd = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(WTFile)));
+            Marshal.StructureToPtr(d, pd, false);
+            try
+            {
+                var v = new WTData { boy = (uint)Marshal.SizeOf(typeof(WTData)), ekran = 2, secim = 1, dosya = pd, durum = 1, bayrak = 0x1000 };
+                var eylem = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+                uint r = WinVerifyTrust(new IntPtr(-1), ref eylem, ref v);
+                v.durum = 2;
+                WinVerifyTrust(new IntPtr(-1), ref eylem, ref v);
+                return r;
+            }
+            finally { Marshal.DestroyStructure(pd, typeof(WTFile)); Marshal.FreeHGlobal(pd); }
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct WTFile { public uint boy; [MarshalAs(UnmanagedType.LPWStr)] public string yol; public IntPtr h, tur; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct WTData
+        {
+            public uint boy; public IntPtr a, b; public uint ekran, iptal, secim; public IntPtr dosya; public uint durum;
+            public IntPtr h, url; public uint bayrak, baglam; public IntPtr imza;
+        }
+        [DllImport("wintrust.dll")] static extern uint WinVerifyTrust(IntPtr h, ref Guid g, ref WTData d);
+    }
+
+    class GorevHali { public bool Acik, Penceresiz, Uygun; }
+
+    /// Zamanlanmış görevi açar, kapatır, penceresiz çalışacak hâle getirir.
+    static class Gorev
+    {
+        /// Zamanlayıcı nesneleri aynı anda iki koldan okununca hata veriyor; bütün erişim bu kilitten geçer.
+        public static readonly object Kilit = new object();
+
+        static dynamic Klasor(string yol)
+        {
+            dynamic z = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+            z.Connect();
+            int i = yol.LastIndexOf('\\');
+            return z.GetFolder(i <= 0 ? "\\" : yol.Substring(0, i));
+        }
+
+        static dynamic Al(string yol) { return Klasor(yol).GetTask(yol.Substring(yol.LastIndexOf('\\') + 1)); }
+
+        public static bool PenceresizMi(string yol, string arg)
+        {
+            return (yol ?? "").Trim('"', ' ').EndsWith("conhost.exe", StringComparison.OrdinalIgnoreCase) && (arg ?? "").TrimStart().StartsWith("--headless", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// null: görev yok ya da okunamıyor
+        public static GorevHali Hal(string yol) { lock (Kilit) return Oku(yol); }
+
+        static GorevHali Oku(string yol)
+        {
+            try
+            {
+                dynamic g = Al(yol), d = g.Definition;
+                var h = new GorevHali { Acik = (bool)g.Enabled };
+                int giris = (int)d.Principal.LogonType;
+                foreach (dynamic e in d.Actions)
+                {
+                    if ((int)e.Type != 0) continue;
+                    if (PenceresizMi((string)e.Path, (string)e.Arguments)) h.Penceresiz = true;
+                    else if ((giris == 3 || giris == 4) && Adaylar.KonsolMu(Adaylar.Coz((string)e.Path ?? ""))) h.Uygun = true;
+                }
+                return h;
+            }
+            catch (FileNotFoundException) { return null; }
+            catch (Exception e) { Kayit.Hata("görev okuma " + yol, e); return null; }
+        }
+
+        static bool Oldu(string is1, string yol)
+        {
+            var h = Hal(yol);
+            if (h == null) return false;
+            switch (is1)
+            {
+                case "ac": return h.Acik;
+                case "kapat": return !h.Acik;
+                case "gizle": return h.Penceresiz && !h.Uygun;
+                default: return !h.Penceresiz;
+            }
+        }
+
+        /// is1: ac, kapat, gizle, goster. Yetki yetmezse Windows'un yönetici onayı çıkar.
+        public static bool Uygula(string is1, string yol)
+        {
+            try { Yap(is1, yol); }
+            catch (Exception)
+            {
+                if (Hal(yol) == null || yol.IndexOf('"') >= 0) return false;
+                bool acKapat = is1 == "ac" || is1 == "kapat";
+                try
+                {
+                    var b = new ProcessStartInfo(
+                        acKapat ? Path.Combine(Environment.SystemDirectory, "schtasks.exe") : System.Reflection.Assembly.GetExecutingAssembly().Location,
+                        acKapat ? "/change /tn \"" + yol + "\" " + (is1 == "ac" ? "/enable" : "/disable") : "--gorev " + is1 + " \"" + yol + "\"")
+                    { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+                    using (var s = Process.Start(b)) s.WaitForExit(60000);
+                }
+                catch (Win32Exception) { return false; } // onay verilmedi
+            }
+            return Oldu(is1, yol);
+        }
+
+        static string Yedek(string yol) { return Path.Combine(Kayit.Klasor, "yedek", yol.Trim('\\').Replace('\\', '~') + ".xml"); }
+
+        public static void Yap(string is1, string yol) { lock (Kilit) Degistir(is1, yol); }
+
+        static void Degistir(string is1, string yol)
+        {
+            dynamic g = Al(yol);
+            if (is1 == "ac" || is1 == "kapat") { g.Enabled = is1 == "ac"; return; }
+            dynamic d = g.Definition;
+            if (is1 == "gizle")
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Yedek(yol)));
+                File.WriteAllText(Yedek(yol), (string)g.Xml, System.Text.Encoding.Unicode);
+                foreach (dynamic e in d.Actions)
+                {
+                    if ((int)e.Type != 0 || PenceresizMi((string)e.Path, (string)e.Arguments)) continue;
+                    string asil = Adaylar.Coz((string)e.Path);
+                    if (!Adaylar.KonsolMu(asil)) continue;
+                    string arg = (string)e.Arguments ?? "";
+                    e.Path = @"%SystemRoot%\System32\conhost.exe";
+                    e.Arguments = "--headless \"" + asil + "\"" + (arg == "" ? "" : " " + arg);
+                }
+            }
+            else
+            {
+                dynamic z = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+                z.Connect();
+                dynamic eski = z.NewTask(0);
+                eski.XmlText = File.ReadAllText(Yedek(yol), System.Text.Encoding.Unicode);
+                for (int i = 1; i <= (int)d.Actions.Count; i++)
+                {
+                    dynamic e = d.Actions.Item(i), y = eski.Actions.Item(i);
+                    if ((int)e.Type != 0 || !PenceresizMi((string)e.Path, (string)e.Arguments)) continue;
+                    e.Path = (string)y.Path;
+                    e.Arguments = (string)y.Arguments ?? "";
+                }
+            }
+            Klasor(yol).RegisterTaskDefinition(yol.Substring(yol.LastIndexOf('\\') + 1), d, 4, null, null, (int)d.Principal.LogonType);
+        }
+    }
+
+    /// Uygulanan bir çözümün işe yarayıp yaramadığını izler. Yalnız wymcmd açıkken geçen süre sayılır.
+    class Takip
+    {
+        public string Anahtar { get; set; }
+        public string Ne { get; set; }
+        public DateTime Zaman { get; set; }
+        public double IzlenenDk { get; set; }
+        /// Çözümden önce kaç dakikada bir geliyordu (0: düzensiz)
+        public double Duzen { get; set; }
+        public bool Bildirildi { get; set; }
+
+        public double GerekenDk { get { return Duzen > 0 ? Math.Max(10, Duzen * 3) : 3 * 24 * 60; } }
+        public bool Yetti { get { return IzlenenDk >= GerekenDk; } }
+    }
+    class Ayar
+    {
+        public bool Bildirim { get; set; }
+        public bool TamEkrandaSus { get; set; }
+        public bool ArkaPlanSoylendi { get; set; }
+        public List<string> Susturulan { get; set; }
+        public List<string> Kucultulen { get; set; }
+        public List<Takip> Takipler { get; set; }
+        public Ayar() { Bildirim = TamEkrandaSus = true; Susturulan = new List<string>(); Kucultulen = new List<string>(); Takipler = new List<Takip>(); }
+
+        static string Dosya { get { return Path.Combine(Kayit.Klasor, "ayarlar.json"); } }
+
+        public static Ayar Oku()
+        {
+            try
+            {
+                if (!File.Exists(Dosya)) return new Ayar();
+                var a = new JavaScriptSerializer().Deserialize<Ayar>(File.ReadAllText(Dosya)) ?? new Ayar();
+                foreach (var t in a.Takipler) t.Zaman = t.Zaman.ToLocalTime();
+                return a;
+            }
+            catch (Exception e) { Kayit.Hata("ayar", e); }
+            return new Ayar();
+        }
+
+        public void Yaz()
+        {
+            try { Directory.CreateDirectory(Kayit.Klasor); File.WriteAllText(Dosya, new JavaScriptSerializer().Serialize(this)); }
+            catch (Exception e) { Kayit.Hata("ayar", e); }
+        }
+    }
+}

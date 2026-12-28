@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.0
+
+A new program under the same name, written from scratch.
+
+- Catches the console window the moment it appears and names the program, scheduled task, service or startup entry
+  that opened it, with the full command, how long it stayed and whether it ended with an error.
+- **How do I stop it:** run the task without a window, disable it, turn off the startup entry, or run the command again
+  with the window kept open so the error can be read. Then it watches whether the fix held.
+- An optional small recorder keeps watching while the program is closed.
+- No installation, no administrator rights, one file of about 300 KB.
+- The interface is Turkish only for now.
+- Not carried over from v1: the command line, rebuilding history from Windows logs, the black box, rules and export.
+
+**v1 no longer gets updates.** Its last version is 0.4.4; the code is on the `v1` branch and its releases stay available.
+
+
 ## 0.4.4
 
 - The zips also carry the console launcher as `wymcmd-cli.exe`. winget can only point a command

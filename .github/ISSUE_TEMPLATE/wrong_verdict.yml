@@ -1,28 +1,19 @@
-name: Wrong verdict
-description: wymcmd blamed the wrong thing, or could not attribute a launch
+name: Wrong answer / Yanlış sonuç
+description: wymcmd blamed the wrong program, or could not tell who opened it / Yanlış programı gösterdi ya da kimin açtığını bulamadı
 labels: [attribution]
 body:
   - type: textarea
     id: verdict
     attributes:
-      label: What wymcmd said
-      description: "Output of: wymcmd why <pid>"
+      label: What wymcmd said / wymcmd ne dedi
+      description: Use the Kopyala (copy) button. Remove passwords first. / Kopyala düğmesini kullan. Önce şifreleri sil.
       render: text
     validations:
       required: true
-
   - type: textarea
     id: truth
     attributes:
-      label: What actually started it
-      description: How do you know? A task name, a script, a shortcut, an installer.
-    validations:
-      required: true
-
-  - type: textarea
-    id: doctor
-    attributes:
-      label: wymcmd doctor
-      render: text
+      label: What actually opened it / Gerçekte kim açtı
+      description: How do you know? / Nereden biliyorsun?
     validations:
       required: true

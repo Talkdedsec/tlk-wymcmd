@@ -1,37 +1,24 @@
 # Security
 
-## Reporting
+Found a way to make wymcmd run something it should not, or change a task the user did not choose? Open a GitHub issue
+with the word "security" in the title, or write to talkdedsec@proton.me. Please include the version and what you did.
 
-Found a way to make wymcmd terminate something it should refuse, escape the protected-process
-guard, or elevate through one of its setup paths? Open a GitHub issue with the words
-"security" in the title, or write to talkdedsec@proton.me. Please include the build, the
-command you ran and what happened.
+## What wymcmd v2 can change
 
-## What this tool can do
+Only when you press the button for it:
 
-wymcmd can terminate processes and change three machine settings:
+- a scheduled task: run it without a window, disable it, or put it back as it was
+- a startup entry of your own account: turn it off or on
+- its own startup entries: "Windows ile başlat" and the recorder ("Kapalıyken de kaydet")
 
-- audit policy for process creation (`auditpol`, Process Creation subcategory)
-- `ProcessCreationIncludeCmdLine_Enabled`
-- PowerShell script block logging
+It runs without administrator rights. If a task belongs to the system, Windows asks for approval for that one change.
 
-It only changes them when you run `wymcmd sources enable`, and it writes a journal so
-`wymcmd uninstall` reverts exactly what it turned on and nothing else. The journal is only
-believed when no one but an administrator could have written it. The black box is an ETW
-AutoLogger registry entry plus a capped trace file; removing it deletes both.
+## What stays on the computer
 
-## Who can change what
+Recorded windows are kept in the `kayitlar` folder next to the program; the recorder keeps its own under
+`%LOCALAPPDATA%\wymcmd2` until the program picks them up. Nothing is sent anywhere. Command lines can contain passwords,
+so do not share that folder.
 
-`%ProgramData%\wymcmd` is writable by every user of the machine, because the window runs as you
-and writes the database there. So the database, the log and the black box traces are only as
-trustworthy as the accounts on the machine: a local user can edit or delete recorded history.
+## Versions
 
-What the watchdog service acts on is kept apart. Rules and the setup journal are in
-`%ProgramData%\wymcmd\protected`, writable by administrators only, and the service ignores a
-rules file whose owner or permissions say otherwise. The service binary is a copy in
-`%ProgramFiles%\wymcmd`, not the per-user install.
-
-## What it never does
-
-No network calls, no telemetry, no automatic updates. The optional hash lookup is off by
-default. Nothing is enforced unless you write a rule and run in live, trap or watchdog mode.
+v2 gets fixes. **v1 (0.4.4 and older) no longer gets updates**, security fixes included.
