@@ -8,7 +8,7 @@ Bir an görünüp kapanan siyah (cmd, PowerShell) pencereyi yakalar; ne çalış
 
 | Sürüm | Durum |
 |---|---|
-| **v2** | Güncel sürüm. Yeni baştan yazıldı, geliştirme burada sürüyor. |
+| **v2** | Güncel sürüm. Yeni baştan yazıldı, geliştirme burada sürüyor. Türkçe ve İngilizce. |
 | **v1** (0.4.4 ve öncesi) | **Artık güncelleme almıyor.** [Kodu](https://github.com/Talkdedsec/tlk-wymcmd/tree/v1) ve [son sürümü](https://github.com/Talkdedsec/tlk-wymcmd/releases/tag/v0.4.4) duruyor. |
 
 ![Program ekranı, örnek kayıtlarla](docs/img/ekran.png)
@@ -20,6 +20,8 @@ Bir an görünüp kapanan siyah (cmd, PowerShell) pencereyi yakalar; ne çalış
 - **Nasıl çözerim:** görevi penceresiz çalıştırma ya da kapatma, başlangıçtan çıkarma, komutu açık tutarak yeniden çalıştırma
 - **Çözüldü mü:** uygulanan çözümü takip eder, pencere yine gelirse söyler
 - **Nöbetçi:** istersen program kapalıyken de kaydeder, Windows ile kendisi başlar
+- **Emin değilse söyler:** görevi Windows'un verdiği işlem numarasından bulur. Yalnız tahmin edebiliyorsa bunu yazar ve görevi değiştiren düğme göstermez
+- **Gizlenmiş komutlar:** `-EncodedCommand` ile yazılmış PowerShell komutlarını okunur hâle getirir
 
 ## Kullanım
 
@@ -27,13 +29,27 @@ Bir an görünüp kapanan siyah (cmd, PowerShell) pencereyi yakalar; ne çalış
 2. Sağ üstteki çarktan **Kapalıyken de kaydet** ayarını aç.
 3. Siyah pencere gelince bildirimdeki **Nasıl çözerim** düğmesine bas.
 
-Program dijital imzalı olmadığı için Windows ilk açılışta uyarabilir.
+Program dijital imzalı olmadığı için Windows ilk açılışta uyarabilir. Dili Windows'a göre seçer, ayarlardan değiştirebilirsin.
+
+### Dışa aktarma
+
+Ayarlar > **Kayıtları dışa aktar**, ya da ekranı açmadan:
+
+```powershell
+.\wymcmd.exe --export kayitlar.csv
+```
+
+`.csv` ve `.json` yazar. Çıkış kodu 0 ise dosya yazılmıştır, 1 ise yazılamamıştır.
+
+### Hiçbir şey izlemiyorken çalışan görevler
+
+Ayarlar > **Kapalıyken çalışan görevlere bak**, Windows'un görev geçmişindeki son 7 günü okur. Bu geçmiş çoğu bilgisayarda kapalıdır; wymcmd açmayı önerir, bir kez yönetici onayı ister.
 
 ## v1'den geliyorsan
 
 v2 aynı işi yapan ayrı bir program, v1'in üstüne kurulmaz ve kayıtlarını almaz. v1'i kaldırmak için kendi komutunu kullan: `wymcmd uninstall --purge`.
 
-v1'deki şunlar v2'de yok: komut satırı, Windows kayıtlarından geçmişi çıkarma, kara kutu, kurallar, dışa aktarma ve İngilizce arayüz. Bunlara ihtiyacın varsa v1 çalışmaya devam eder, ama güncellenmez.
+v1'deki şunlar v2'de yok: geniş komut satırı, Güvenlik günlüğü ve Sysmon'dan geçmiş çıkarma, kara kutu, program kapatan kurallar ve ARM64'e özel sürüm. Bunlara ihtiyacın varsa v1 çalışmaya devam eder, ama güncellenmez.
 
 ## Kendin derle
 
@@ -43,6 +59,8 @@ Windows'un içindeki C# derleyicisini kullanır, ek kurulum gerekmez:
 powershell -ExecutionPolicy Bypass -File .\derle.ps1
 ```
 
+Testler: `.\test.ps1`. `.\test.ps1 -Gercek` ayrıca gerçek pencereler açar ve iki geçici zamanlanmış görev kurup siler.
+
 ## Gizlilik
 
 Kayıtlar bilgisayarında kalır, internete gönderilmez. "İnternette ara" dersen tarayıcında yalnız programın ya da görevin adı aranır. Komut satırlarında şifre geçebileceği için `kayitlar` klasörünü paylaşma.
@@ -50,6 +68,7 @@ Kayıtlar bilgisayarında kalır, internete gönderilmez. "İnternette ara" ders
 ## Sınırları
 
 - Yalnız program ya da nöbetçi çalışırken gelen pencereleri yakalar.
+- Birkaç milisaniyede kapanan pencere kaydedilir, ama açanı bilinmeyebilir.
 - Açık bir Terminal'e yeni sekme olarak gelenleri saymaz.
 - 64 bit Windows 11'de denendi. Windows 10'da, yönetici izniyle çalışan programların ve hizmetlerin açtığı pencerelerde denenmedi.
 - Virüs programı değildir; şüpheli komut işareti yalnız uyarıdır.

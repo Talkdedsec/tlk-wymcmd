@@ -35,6 +35,7 @@ namespace Wymcmd
         readonly List<Surec> kesinler = new List<Surec>(); // sahibi pencereden kesin öğrenilen, Terminal eşi beklenenler
         public static bool TamListe = false;                       // eski Windows yolunu denemek için
         readonly Dictionary<IntPtr, int> konsollar = new Dictionary<IntPtr, int>();
+        readonly Dictionary<IntPtr, DateTime> dogan = new Dictionary<IntPtr, DateTime>(); // izlerken açılan, henüz görünmemiş konsol pencereleri
         readonly HashSet<IntPtr> yeniTerminaller = new HashSet<IntPtr>(); // izlerken doğan Terminal pencereleri
         readonly AutoResetEvent uyan = new AutoResetEvent(false);
         IntPtr tampon = Marshal.AllocHGlobal(1 << 18);
@@ -73,7 +74,7 @@ namespace Wymcmd
             dur = true;
             uyan.Set();
             if (kancaThread != 0) PostThreadMessage(kancaThread, 0x12, IntPtr.Zero, IntPtr.Zero);
-            if (!dongu.Join(1000) || !kancalar.Join(1000)) return;
+            if (!dongu.Join(5000) | !kancalar.Join(5000)) return;
             lock (kilit)
             {
                 foreach (var s in canli.Values) if (s.Tutamak != IntPtr.Zero) { CloseHandle(s.Tutamak); s.Tutamak = IntPtr.Zero; }
@@ -275,12 +276,16 @@ namespace Wymcmd
 
         void KancaDongusu()
         {
+            MSG m;
+            PeekMessage(out m, IntPtr.Zero, 0, 0, 0); // kapanma iletisi kaybolmasın diye kuyruk önce kurulur
             kancaThread = GetCurrentThreadId();
             kanca = PencereOlayi;
-            SetWinEventHook(0x8000, 0x8002, IntPtr.Zero, kanca, 0, 0, 0); // oluştu, yok oldu, göründü
-            SetWinEventHook(0x4006, 0x4006, IntPtr.Zero, kanca, 0, 0, 0); // konsolda program başladı
-            MSG m;
+            IntPtr k1 = SetWinEventHook(0x8000, 0x8002, IntPtr.Zero, kanca, 0, 0, 0); // oluştu, yok oldu, göründü
+            IntPtr k2 = SetWinEventHook(0x4006, 0x4006, IntPtr.Zero, kanca, 0, 0, 0); // konsolda program başladı
+            if (k1 == IntPtr.Zero) Kayit.Hata("kanca", new InvalidOperationException("Pencere olayları dinlenemiyor"));
             while (!dur && GetMessage(out m, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref m);
+            if (k1 != IntPtr.Zero) UnhookWinEvent(k1);
+            if (k2 != IntPtr.Zero) UnhookWinEvent(k2);
         }
 
         void PencereOlayi(IntPtr h, uint olay, IntPtr pencere, int nesne, int cocuk, uint thread, uint zaman)
@@ -289,7 +294,7 @@ namespace Wymcmd
             {
                 if (olay == 0x4006) { uyan.Set(); return; }
                 if (nesne != 0 || pencere == IntPtr.Zero) return;
-                if (olay == 0x8001) { konsollar.Remove(pencere); yeniTerminaller.Remove(pencere); return; }
+                if (olay == 0x8001) { konsollar.Remove(pencere); dogan.Remove(pencere); yeniTerminaller.Remove(pencere); return; }
 
                 var sinif = new StringBuilder(64);
                 GetClassName(pencere, sinif, 64);
@@ -300,14 +305,17 @@ namespace Wymcmd
                 uint pid;
                 GetWindowThreadProcessId(pencere, out pid);
                 if (pid != 0) konsollar[pencere] = (int)pid;
-                if (olay == 0x8000) { Isaretle((int)pid, terminal); return; }
+                if (olay == 0x8000) { if (!durak) dogan[pencere] = DateTime.Now; Isaretle((int)pid, terminal); return; }
 
                 int sahip;
                 if (konsollar.TryGetValue(pencere, out sahip)) 
                 {
+                    DateTime dogdu;
+                    bool taze = dogan.TryGetValue(pencere, out dogdu) && (DateTime.Now - dogdu).TotalSeconds < 5;
+                    dogan.Remove(pencere);
                     IntPtr dis = terminal ? GetAncestor(pencere, 3) : pencere;
                     // önceden açık bir Terminal'e sekme olarak geldiyse pencereye dokunulmaz
-                    KonsolGorundu(sahip, terminal, terminal && !yeniTerminaller.Contains(dis) ? IntPtr.Zero : dis);
+                    KonsolGorundu(sahip, terminal, terminal && !yeniTerminaller.Contains(dis) ? IntPtr.Zero : dis, taze ? pencere : IntPtr.Zero);
                 }
             }
             catch (Exception e) { Kayit.Hata("pencere", e); }
@@ -326,7 +334,8 @@ namespace Wymcmd
             }
         }
 
-        void KonsolGorundu(int pid, bool terminal, IntPtr dis)
+        /// yeniPencere: izlerken açıldıysa pencerenin kendisi. Sahibi listeye giremeden kapandıysa pencere yine de "bilinmiyor" diye yazılır.
+        void KonsolGorundu(int pid, bool terminal, IntPtr dis, IntPtr yeniPencere)
         {
             if (durak) return;
             Tara();
@@ -336,6 +345,13 @@ namespace Wymcmd
                 Surec s;
                 if (!canli.TryGetValue(pid, out s))
                     s = olenler.FindLast(x => x.Pid == pid);
+                if (s == null && yeniPencere != IntPtr.Zero)
+                {
+                    var b = new StringBuilder(512);
+                    GetWindowText(yeniPencere, b, 512);
+                    var an = DateTime.Now;
+                    s = new Surec { Pid = pid, Ad = "?", Komut = b.ToString(), Basla = an, Bitis = an, Anahtar = long.MaxValue };
+                }
                 if (s != null && Es(s.Ad, "conhost.exe")) s = s.Ust;
                 if (s != null && Es(s.Ad, "OpenConsole.exe")) s = null;
                 OlayAc(s, acilan);
@@ -401,6 +417,9 @@ namespace Wymcmd
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int b, StringBuilder s, ref int n);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint ilk, uint son, IntPtr mod, WinEventProc p, uint pid, uint tid, uint b);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr h);
+        [DllImport("user32.dll")] static extern bool PeekMessage(out MSG m, IntPtr h, uint a, uint b, uint al);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
         [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref MSG m);
         [DllImport("user32.dll")] static extern bool PostThreadMessage(uint t, uint m, IntPtr w, IntPtr l);

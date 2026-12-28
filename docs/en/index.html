@@ -40,7 +40,7 @@
         <a class="dugme" href="https://github.com/Talkdedsec/tlk-wymcmd/releases/latest">Download for Windows</a>
         <a class="dugme bos" href="#v1">I need v1</a>
       </div>
-      <p class="kucuk">Free. No installation, no administrator rights. The interface is Turkish only for now.</p>
+      <p class="kucuk">Free. No installation, no administrator rights. In English and Turkish.</p>
     </div>
     <div class="sahne">
       <div class="cmd" aria-hidden="true">
@@ -59,7 +59,7 @@
 <section class="koyu">
   <div class="ic ekran">
     <h2>The name, the reason and the fix in one place</h2>
-    <img src="../img/ekran.png" loading="lazy" width="1656" height="1108" alt="The wymcmd window in Turkish: who opened console windows on the left; on the right a backup task that closes with an error, and fixes to try in order.">
+    <img src="../img/ekran-en.png" loading="lazy" width="1656" height="1108" alt="The wymcmd window: who opened console windows on the left; on the right a backup task that closes with an error, and fixes to try in order.">
     <p class="not">The records shown are samples.</p>
   </div>
 </section>
@@ -67,7 +67,7 @@
   <div class="ic">
     <h2>The fix depends on who opened it</h2>
     <ul class="liste">
-      <li><h3>Scheduled task</h3><p><b>Run it without a window.</b> The task keeps doing its job and the console no longer shows. You can also disable it, and put it back later.</p></li>
+      <li><h3>Scheduled task</h3><p><b>Run it without a window.</b> The task keeps doing its job and the console no longer shows. You can also disable it, and put it back later. If wymcmd is not sure which task it was, it says so and changes nothing.</p></li>
       <li><h3>Startup program</h3><p><b>Turn it off.</b> One button for entries of your own account; for the others it opens the Windows settings page.</p></li>
       <li><h3>A file you opened</h3><p><b>Keep it open.</b> If your .bat closes at once, wymcmd runs it again with the window kept open so you can read the error.</p></li>
       <li><h3>Another program</h3><p><b>Minimize it.</b> Its window goes to the taskbar as soon as it appears. Very quick ones may still flash.</p></li>
@@ -80,9 +80,9 @@
     <h2>Questions</h2>
     <div>
       <details open><summary>Is a window that opens and closes a virus?</summary><p>Usually not. Updates, backups and maintenance do it too. wymcmd marks commands that look suspicious, but it is not an antivirus.</p></details>
-      <details><summary>Can it find windows from before I installed it?</summary><p>No. It catches what opens while the program or its optional recorder is running.</p></details>
+      <details><summary>Can it find windows from before I installed it?</summary><p>Only scheduled tasks, and only if the task history of Windows was on: it can read the last 7 days of it. Everything else is caught while the program or its optional recorder is running.</p></details>
       <details><summary>Does it send anything?</summary><p>No. Records stay on your computer. They can contain passwords from command lines, so do not share the <code>kayitlar</code> folder.</p></details>
-      <details id="v1" open><summary>What happened to wymcmd v1?</summary><p>v1 no longer gets updates; 0.4.4 is its last version. It has an English interface, a command line and history from Windows logs, which v2 does not. It keeps working and you can still <a href="https://github.com/Talkdedsec/tlk-wymcmd/releases/tag/v0.4.4">download it</a>.</p></details>
+      <details id="v1" open><summary>What happened to wymcmd v1?</summary><p>v1 no longer gets updates; 0.4.4 is its last version. It has a full command line, rules and history from more Windows logs, which v2 does not. It keeps working and you can still <a href="https://github.com/Talkdedsec/tlk-wymcmd/releases/tag/v0.4.4">download it</a>.</p></details>
       <details><summary>Which Windows does it need?</summary><p>Tested on 64-bit Windows 11. Not tested on Windows 10.</p></details>
     </div>
   </div>

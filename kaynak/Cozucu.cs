@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Management;
-using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace Wymcmd
@@ -13,6 +13,7 @@ namespace Wymcmd
     {
         [ScriptIgnore] public Surec Surec;
         [ScriptIgnore] public IntPtr Pencere;
+        [ScriptIgnore] public string Arguman = "";
         [ScriptIgnore] public Aday Aday; // yakalanmış pencere değil, olası açan
         public DateTime Zaman { get; set; }
         [ScriptIgnore] public DateTime? Bitis;
@@ -28,6 +29,15 @@ namespace Wymcmd
         public string Tur { get; set; }
         public string Baslik { get; set; }
         public string GorevYol { get; set; }
+        /// Kesin bulunamayan görev için en yakın tahmin
+        public string GorevTahmin { get; set; }
+        /// Görev nereden bilindi: numara, gunluk (ikisi de Windows'un verdiği işlem numarası), komut (tam eşleşme)
+        public string Kanit { get; set; }
+        /// Hizmetin değişmeyen kısa adı
+        public string HizmetAd { get; set; }
+        public int Pid { get; set; }
+        /// Yakalanmadı, Windows'un görev geçmişinden okundu
+        public bool Gecmis { get; set; }
         public string Imza { get; set; }
         /// Başlangıç programıysa kayıtlı olduğu yer
         public string BaslangicYer { get; set; }
@@ -39,16 +49,24 @@ namespace Wymcmd
         public List<string> Uyari { get; set; }
         [ScriptIgnore] public bool Yazildi;
 
-        public Olay() { Ne = Komut = Kim = Oneri = Dosya = Tur = Baslik = GorevYol = Imza = BaslangicYer = ""; SebepNo = -1; Uyari = new List<string>(); Zincir = new List<string>(); Icinde = new List<string>(); }
-        public string Anahtar { get { return Tur + "|" + Baslik; } }
+        public Olay() { Ne = Komut = Kim = Oneri = Dosya = Tur = Baslik = GorevYol = Imza = BaslangicYer = GorevTahmin = Kanit = HizmetAd = ""; SebepNo = -1; Uyari = new List<string>(); Zincir = new List<string>(); Icinde = new List<string>(); }
+        /// Aynı açanı tanımak için; ekrandaki addan ve dilden bağımsızdır.
+        [ScriptIgnore] public string Anahtar { get { return Tur + "|" + Kimlik.ToLowerInvariant(); } }
 
-        public string SureYazi
+        string Kimlik
         {
             get
             {
-                if (Sure == null) return Surec != null ? "açık" : "?";
-                if (Sure < 60) return Sure.Value.ToString("0.0") + " sn";
-                return Sure < 3600 ? (int)(Sure / 60) + " dk" : (int)(Sure / 3600) + " sa " + (int)(Sure / 60 % 60) + " dk";
+                switch (Tur)
+                {
+                    case "gorev": return GorevYol != "" ? GorevYol : "?" + (GorevTahmin != "" ? GorevTahmin : Baslik);
+                    case "hizmet": return HizmetAd != "" ? HizmetAd : Baslik;
+                    case "baslangic": return BaslangicYer + "|" + Baslik;
+                    // "app-1.2.3" gibi klasörler her güncellemede değişir
+                    case "program": return Dosya != "" ? Regex.Replace(Dosya, @"\d+(\.\d+)+", "#") : Baslik;
+                    case "kullanici": case "bilinmiyor": return Cozucu.IsAdi(Komut);
+                    default: return Baslik;
+                }
             }
         }
     }
@@ -61,9 +79,28 @@ namespace Wymcmd
         { "cmd.exe", "powershell.exe", "pwsh.exe", "conhost.exe", "OpenConsole.exe", "wscript.exe", "cscript.exe",
           "sh.exe", "bash.exe", "node.exe", "python.exe", "pythonw.exe", "py.exe", "rundll32.exe", "mshta.exe", "git.exe", "env.exe" };
 
+        /// Komutun asıl çalıştırdığı dosya: "cmd /c C:\\x\\yedek.bat" için yedek.bat'ın yolu.
+        public static string IsAdi(string komut)
+        {
+            string ilk = null;
+            foreach (Match m in Regex.Matches(komut, "[^\"<>|*?\\r\\n]*?\\.(?:bat|cmd|ps1|py|js|vbs|exe|com)(?=[\"\\s,;)]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            {
+                string y = m.Value.Trim();
+                int i = Regex.Match(y, @"[A-Za-z]:\\|\\\\").Index; // önündeki parametreleri at
+                y = i > 0 ? y.Substring(i) : y.IndexOf(":\\", StringComparison.Ordinal) == 1 || y.StartsWith(@"\\") ? y : y.Substring(y.LastIndexOf(' ') + 1);
+                if (y == "" || y.Contains("://")) continue;
+                if (!Araci.Contains(y.Substring(y.LastIndexOf('\\') + 1))) return y;
+                ilk = ilk ?? y;
+            }
+            if (ilk != null) return ilk;
+            komut = komut.Trim();
+            return komut.Length > 80 ? komut.Substring(0, 80) : komut;
+        }
+
         public static void Coz(Olay o)
         {
             var s = o.Surec;
+            o.Pid = s.Pid;
             o.Ne = s.Ad;
             o.Komut = s.Komut != "" ? s.Komut : (s.Yol != "" ? s.Yol : s.Ad);
             o.Zincir.Clear();
@@ -85,8 +122,6 @@ namespace Wymcmd
                 o.Tur = "bilinmiyor";
                 o.Baslik = "Bilinmiyor: " + cocuk.Ad;
                 o.SebepNo = Sira(s, cocuk);
-                o.Kim = cocuk != s ? cocuk.Ad + " (onu açan program kapanmış)" : "Bilinmiyor (açan program hemen kapanmış)";
-                o.Oneri = "Açan program, wymcmd onu göremeden kapanmış. Aynı pencere tekrar gelirse komuta bak.";
                 return;
             }
 
@@ -98,35 +133,28 @@ namespace Wymcmd
                 o.Tur = "kullanici";
                 // Windows açıldıktan az sonra geldiyse ve başlangıç listesindeyse açan odur
                 var b = sebep.Basla != DateTime.MinValue && (cocuk.Basla - sebep.Basla).TotalMinutes < 5
-                    ? Adaylar.Baslangiclar().Find(x => x.Dosya != "" && (Izleyici.Es(x.Dosya, cocuk.Yol) ? Izleyici.Es(x.Komut.Replace("\"", ""), cocuk.Komut.Replace("\"", "")) : cocuk.Komut.IndexOf(x.Dosya, StringComparison.OrdinalIgnoreCase) >= 0)) : null;
+                    ? Adaylar.Baslangiclar().Find(x => x.Dosya != "" && (KomutAyni(cocuk.Komut, x.Dosya, x.Arguman) || KomutAyni(cocuk.Komut, x.Komut, ""))) : null;
                 if (b != null)
                 {
                     o.Tur = "baslangic";
                     o.Baslik = b.Baslik;
                     o.BaslangicYer = b.BaslangicYer;
                     o.Dosya = b.Dosya;
-                    o.Kim = "Başlangıç programı: " + b.Baslik;
                     return;
                 }
                 o.Baslik = "Sen ya da başlangıç programı";
-                o.Kim = "Sen ya da başlangıç programı (Windows masaüstü)";
-                o.Oneri = "Simge, Başlat menüsü veya klasörden açılmış. Sen açmadıysan: Görev Yöneticisi > Başlangıç uygulamaları.";
             }
             else if (Izleyici.Es(sebep.Ad, "svchost.exe") || Izleyici.Es(sebep.Ad, "taskeng.exe"))
             {
                 var h = Hizmetler(sebep.Pid);
                 if (h.Exists(x => Izleyici.Es(x.Key, "Schedule")) || Izleyici.Es(sebep.Ad, "taskeng.exe"))
                 {
-                    bool kesin;
-                    string g = GorevBul(cocuk, out kesin);
+                    string kanit, g = GorevBul(cocuk, out kanit);
                     o.Tur = "gorev";
-                    o.GorevYol = g != null && kesin ? g : "";
-                    o.Baslik = g == null ? "Adı okunamayan görev: " + cocuk.Ad : g.Substring(g.LastIndexOf('\\') + 1);
+                    o.Kanit = kanit;
+                    if (kanit != "") o.GorevYol = g; else o.GorevTahmin = g;
+                    o.Baslik = g == "" ? "Adı okunamayan görev: " + cocuk.Ad : g.Substring(g.LastIndexOf('\\') + 1);
                     o.Dosya = cocuk.Yol;
-                    o.Kim = g == null ? "Zamanlanmış görev (adı okunamadı)" : "Zamanlanmış görev: " + g + (kesin ? "" : " (büyük ihtimalle)");
-                    o.Oneri = o.GorevYol != "" ? "Bu pencereyi istemiyorsan görevi buradan kapatabilirsin."
-                        : g != null ? "Görevden tam emin olunamadı. Görev Zamanlayıcı'da " + g + " görevine bak."
-                        : "Görev Zamanlayıcı'da bu komutu çalıştıran görevi arayabilirsin.";
                 }
                 else HizmetYaz(o, h, sebep);
             }
@@ -135,21 +163,15 @@ namespace Wymcmd
             else if (Izleyici.Es(sebep.Ad, "WmiPrvSE.exe"))
             {
                 o.Baslik = "Windows yönetim altyapısı";
-                o.Kim = "Windows yönetim altyapısı (WMI)";
-                o.Oneri = "Bir program bunu Windows üzerinden dolaylı açtırmış; asıl program görünmüyor.";
             }
             else
             {
-                var h = Hizmetler(sebep.Pid);
-                o.Kim = Tanit(sebep) + (h.Count > 0 ? " (hizmet: " + h[0].Value + ")" : "");
                 o.Baslik = KisaAd(sebep);
                 o.Imza = Denetim.Imza(sebep.Yol);
                 if (o.Imza == Denetim.Yok && Denetim.SupheliYer(sebep.Yol)) o.Uyari.Add("Pencereyi açan program imzasız ve geçici ya da indirilenler klasöründen çalışıyor.");
-                o.Oneri = "Pencereyi bu program açıyor. Ayarlarına bak, güncelle ya da kullanmıyorsan kaldır.";
                 if (sebep.Pid == Process.GetCurrentProcess().Id)
                 {
                     o.Baslik = "Deneme penceresi";
-                    o.Oneri = "Bu pencereyi sen denedin. Yakalama çalışıyor.";
                     o.Uyari.Clear();
                 }
             }
@@ -160,8 +182,7 @@ namespace Wymcmd
             o.Dosya = s.Yol;
             o.Tur = "hizmet";
             o.Baslik = h.Count == 0 ? KisaAd(s) : h[0].Value;
-            o.Kim = "Windows hizmeti: " + (h.Count == 0 ? Tanit(s) : h[0].Value + (h.Count > 1 ? " (+" + (h.Count - 1) + ")" : ""));
-            o.Oneri = "Hizmetler ekranında (services.msc) bu adla bulabilirsin.";
+            o.HizmetAd = h.Count == 0 ? "" : h[0].Key;
         }
 
         static int Sira(Surec s, Surec aranan)
@@ -182,19 +203,6 @@ namespace Wymcmd
             return s.Ad;
         }
 
-        static string Tanit(Surec s)
-        {
-            try
-            {
-                var b = FileVersionInfo.GetVersionInfo(s.Yol);
-                string ad = (b.FileDescription ?? "").Trim(), firma = (b.CompanyName ?? "").Trim();
-                if (ad != "" && !Izleyici.Es(ad, s.Ad)) return ad + " (" + s.Ad + (firma != "" ? ", " + firma : "") + ")";
-                if (firma != "") return s.Ad + " (" + firma + ")";
-            }
-            catch { }
-            return s.Ad;
-        }
-
         static List<KeyValuePair<string, string>> Hizmetler(int pid)
         {
             var l = new List<KeyValuePair<string, string>>();
@@ -208,147 +216,83 @@ namespace Wymcmd
             return l;
         }
 
-        /// Çalışma saati ve dosya adı tutan zamanlanmış görevi arar.
-        static string GorevBul(Surec s, out bool kesin) { lock (Gorev.Kilit) return GorevAra(s, out kesin); }
+        /// Saati tutan bir görev ve komutunun ne kadar uyduğu.
+        public class GorevAdayi { public string Yol; public double Fark; public bool Tam, Program; }
 
-        static string GorevAra(Surec s, out bool kesin)
+        /// Kesin sayılan: komutu harfi harfine aynı olan tek görev. Yalnız program adı tutuyorsa tahmindir; hiçbiri tutmuyorsa ad verilmez.
+        public static string GorevSec(List<GorevAdayi> l, out bool kesin)
         {
-            kesin = false;
-            string tahmin = null;
-            double enYakin = 3;
-            int enIyi = 0;
-            try
-            {
-                dynamic z = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
-                z.Connect();
-                var sira = new Stack<object>();
-                sira.Push(z.GetFolder("\\"));
-                while (sira.Count > 0)
-                {
-                    dynamic k = sira.Pop();
-                    try { foreach (dynamic a in k.GetFolders(0)) sira.Push(a); } catch { }
-                    try
-                    {
-                        foreach (dynamic g in k.GetTasks(1))
-                        {
-                            try
-                            {
-                                double fark = Math.Abs(((DateTime)g.LastRunTime - s.Basla).TotalSeconds);
-                                if (fark > 5) continue;
-                                int skor = 0; // 1: aynı program ya da betik, 2: parametreleri de aynı
-                                foreach (dynamic e in g.Definition.Actions)
-                                {
-                                    if ((int)e.Type != 0) continue;
-                                    string d = Environment.ExpandEnvironmentVariables((string)e.Path ?? "").Trim('"', ' ');
-                                    d = d.Substring(d.LastIndexOf('\\') + 1);
-                                    if (d == "" || !(Izleyici.Es(d, s.Ad) || Izleyici.Es(d + ".exe", s.Ad) || s.Komut.IndexOf(d, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
-                                    string arg = ((string)e.Arguments ?? "").Trim();
-                                    skor = Math.Max(skor, arg != "" && s.Komut.IndexOf(arg, StringComparison.OrdinalIgnoreCase) >= 0 ? 2 : 1);
-                                }
-                                if (skor > enIyi || (skor == enIyi && fark < enYakin))
-                                { tahmin = (string)g.Path; enYakin = fark; enIyi = skor; kesin = skor > 0; }
-                            }
-                            catch { }
-                        }
-                    }
-                    catch { }
-                }
-            }
-            catch (Exception e) { Kayit.Hata("görev", e); }
-            return tahmin;
-        }
-    }
-
-    /// Kayıtlar programın yanındaki "kayitlar" klasöründe, her satır bir pencere.
-    static class Kayit
-    {
-        static readonly object kilit = new object();
-        public static readonly string Klasor = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kayitlar");
-        static readonly string Dosya = Path.Combine(Klasor, "pencereler.jsonl");
-        const int EnCok = 2000;
-
-        public static void Yaz(Olay o)
-        {
-            lock (kilit)
-            {
-                if (o.Yazildi) return;
-                o.Yazildi = true;
-                Ekle(Dosya, new JavaScriptSerializer().Serialize(o));
-            }
+            var uyan = l.FindAll(x => x.Tam);
+            kesin = uyan.Count == 1;
+            if (uyan.Count == 0) uyan = l.FindAll(x => x.Program);
+            uyan.Sort((a, b) => a.Fark.CompareTo(b.Fark));
+            return uyan.Count == 0 ? "" : uyan[0].Yol;
         }
 
-        /// Nöbetçi için: pencere açılınca bir, kapanınca bir satır (bilgisayar aniden kapansa da ilki kalır).
-        public static void Satir(Olay o) { lock (kilit) Ekle(Dosya, new JavaScriptSerializer().Serialize(o)); }
+        static string Duz(string s) { return Regex.Replace(s.Replace("\"", ""), @"\s+", " ").Trim().ToLowerInvariant(); }
 
-        /// Dosya çok uzadıysa en yeni 2000 satırı bırakır.
-        public static string[] Kirp()
+        /// Çalışan komut, kayıttaki program ve parametrelerin aynısı mı?
+        public static bool KomutAyni(string calisan, string program, string arg)
         {
-            lock (kilit)
-            {
-                if (!File.Exists(Dosya)) return new string[0];
-                var satirlar = File.ReadAllLines(Dosya, Encoding.UTF8);
-                if (satirlar.Length <= EnCok) return satirlar;
-                var kalan = new string[EnCok];
-                Array.Copy(satirlar, satirlar.Length - EnCok, kalan, 0, EnCok);
-                File.WriteAllLines(Dosya, kalan, new UTF8Encoding(false));
-                return kalan;
-            }
+            string c = Duz(calisan), b = Duz(Environment.ExpandEnvironmentVariables(program) + " " + Environment.ExpandEnvironmentVariables(arg ?? ""));
+            if (b == "" || !c.EndsWith(b, StringComparison.Ordinal)) return false;
+            return c.Length == b.Length || c[c.Length - b.Length - 1] == '\\' || c[c.Length - b.Length - 1] == ' ';
         }
 
-        public static List<Olay> Oku()
+        /// Bu programı başlatan görev. kanit boşsa sonuç yalnız tahmindir.
+        static string GorevBul(Surec s, out string kanit)
         {
-            var satirlar = new string[0];
-            try { satirlar = Kirp(); } catch (Exception e) { Hata("okuma", e); }
-            return Coz(satirlar);
-        }
-
-        /// Nöbetçinin biriktirdiklerini alır ve onun dosyasını boşaltır. Dosya o an kullanılıyorsa boş döner, sonra yine denenir.
-        public static List<Olay> NobetcidenAl(string klasor)
-        {
-            string asil = Path.Combine(klasor, "pencereler.jsonl"), alinan = Path.Combine(klasor, "alinan.jsonl");
-            try
+            lock (Gorev.Kilit)
             {
-                if (!File.Exists(alinan)) { if (!File.Exists(asil)) return new List<Olay>(); File.Move(asil, alinan); }
-                return Coz(File.ReadAllLines(alinan, Encoding.UTF8));
-            }
-            catch (IOException) { return new List<Olay>(); }
-            catch (Exception e) { Hata("nöbetçi kaydı", e); return new List<Olay>(); }
-        }
-
-        static List<Olay> Coz(string[] satirlar)
-        {
-            var l = new List<Olay>();
-            {
+                kanit = "";
                 try
                 {
-                    var c = new JavaScriptSerializer();
-                    for (int i = 0; i < satirlar.Length; i++)
-                        try { var o = c.Deserialize<Olay>(satirlar[i]); o.Zaman = o.Zaman.ToLocalTime(); o.Yazildi = true;
-                            if (o.Baslik == "") { o.Tur = o.Kim.StartsWith("Zamanlanmış görev") ? "gorev" : o.Kim.StartsWith("Windows hizmeti") ? "hizmet" : o.Kim.StartsWith("Sen ") ? "kullanici" : o.Kim.StartsWith("Bilinmiyor") ? "bilinmiyor" : "program"; o.Baslik = o.Kim; }
-                            l.Add(o); }
-                        catch { }
+                    dynamic z = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+                    z.Connect();
+                    foreach (dynamic r in z.GetRunningTasks(1))
+                        try { if ((int)r.EnginePID == s.Pid) { kanit = "numara"; return (string)r.Path; } } catch { } // o sırada bitmiş olabilir
+                    string g = Gunluk.GorevBul(s.Pid, s.Basla);
+                    if (g != null) { kanit = "gunluk"; return g; }
+
+                    bool kesin;
+                    g = GorevSec(YakinGorevler(z, s), out kesin);
+                    if (kesin) kanit = "komut";
+                    return g;
                 }
-                catch (Exception e) { Hata("okuma", e); }
+                catch (Exception e) { Kayit.Hata("görev", e); return ""; }
+            }
+        }
+
+        static List<GorevAdayi> YakinGorevler(dynamic z, Surec s)
+        {
+            var l = new List<GorevAdayi>();
+            var sira = new Stack<object>();
+            sira.Push(z.GetFolder("\\"));
+            while (sira.Count > 0)
+            {
+                dynamic k = sira.Pop();
+                try { foreach (dynamic a in k.GetFolders(0)) sira.Push(a); } catch { }
+                dynamic gorevler;
+                try { gorevler = k.GetTasks(1); } catch { continue; }
+                foreach (dynamic g in gorevler)
+                    try
+                    {
+                        double fark = Math.Abs(((DateTime)g.LastRunTime - s.Basla).TotalSeconds);
+                        if (fark > 5) continue;
+                        var y = new GorevAdayi { Yol = (string)g.Path, Fark = fark };
+                        foreach (dynamic e in g.Definition.Actions)
+                        {
+                            if ((int)e.Type != 0) continue;
+                            string yol = Adaylar.Coz((string)e.Path ?? ""), arg = (string)e.Arguments ?? "";
+                            if (KomutAyni(s.Komut, yol, arg) || KomutAyni(s.Komut, (string)e.Path ?? "", arg)) y.Tam = true;
+                            string ad = yol.Substring(yol.LastIndexOf('\\') + 1);
+                            if (ad != "" && (Izleyici.Es(ad, s.Ad) || s.Komut.IndexOf(ad, StringComparison.OrdinalIgnoreCase) >= 0)) y.Program = true;
+                        }
+                        if (y.Tam || y.Program) l.Add(y);
+                    }
+                    catch { } // okunamayan görev atlanır
             }
             return l;
-        }
-
-        public static void Sil() { lock (kilit) { try { File.Delete(Dosya); } catch (Exception e) { Hata("silme", e); } } }
-
-        public static void Hata(string yer, Exception e)
-        {
-            lock (kilit) Ekle(Path.Combine(Klasor, "hata.txt"), DateTime.Now + " " + yer + ": " + e);
-        }
-
-        static void Ekle(string dosya, string satir)
-        {
-            try
-            {
-                Directory.CreateDirectory(Klasor);
-                if (dosya != Dosya && File.Exists(dosya) && new FileInfo(dosya).Length > 1000000) File.Delete(dosya);
-                File.AppendAllText(dosya, satir + Environment.NewLine, new UTF8Encoding(false));
-            }
-            catch { }
         }
     }
 }

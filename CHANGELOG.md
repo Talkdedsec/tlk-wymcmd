@@ -9,9 +9,16 @@ A new program under the same name, written from scratch.
 - **How do I stop it:** run the task without a window, disable it, turn off the startup entry, or run the command again
   with the window kept open so the error can be read. Then it watches whether the fix held.
 - An optional small recorder keeps watching while the program is closed.
-- No installation, no administrator rights, one file of about 300 KB.
-- The interface is Turkish only for now.
-- Not carried over from v1: the command line, rebuilding history from Windows logs, the black box, rules and export.
+- No installation, no administrator rights, one file under 500 KB.
+- English and Turkish, following the language of Windows.
+- A scheduled task is named from the process number Windows gives it. A guess is shown as a guess, with no button that
+  changes the task.
+- Putting a task back unwraps the task itself. No file from a user-writable folder is read with administrator rights.
+- A record that cannot be written waits in memory, the window says so, and it is written once there is room.
+- Looks back at the last 7 days of the Windows task history, exports to CSV and JSON, decodes `-EncodedCommand`.
+- Automated tests run on every build.
+- Not carried over from v1: the full command line, history from the Security log and Sysmon, the black box, rules and a
+  native ARM64 build.
 
 **v1 no longer gets updates.** Its last version is 0.4.4; the code is on the `v1` branch and its releases stay available.
 

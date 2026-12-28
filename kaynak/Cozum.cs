@@ -38,12 +38,12 @@ namespace Wymcmd
     {
         Takip TakipBul(Olay o) { return ayar.Takipler.Find(t => t.Anahtar == o.Anahtar); }
 
-        int SonrakiSayi(Takip t) { return olaylar.Count(x => x.Anahtar == t.Anahtar && x.Zaman > t.Zaman); }
+        int SonrakiSayi(Takip t) { return olaylar.Count(x => x.Anahtar == t.Anahtar && !x.Gecmis && x.Zaman > t.Zaman); }
 
         static string Sure(double dk)
         {
-            if (dk < 60) return Math.Max(1, (int)dk) + " dakika";
-            return dk < 48 * 60 ? Math.Round(dk / 60, 1).ToString("0.#") + " saat" : (int)(dk / 1440) + " gün";
+            if (dk < 60) return T("{0} dakika", Math.Max(1, (int)dk));
+            return dk < 48 * 60 ? T("{0} saat", Math.Round(dk / 60, 1).ToString("0.#")) : T("{0} gün", (int)(dk / 1440));
         }
 
         void Sonuc(string simge, string renk, string baslik, string yazi)
@@ -56,14 +56,14 @@ namespace Wymcmd
             y.Visibility = yazi == "" ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        void CozumleriGoster(List<Cozum> l, string baslik = "Nasıl çözerim")
+        void CozumleriGoster(List<Cozum> l, string baslik = null)
         {
             for (int i = 0; i < l.Count; i++)
             {
                 l[i].No = l.Count > 1 ? (i + 1) + "." : "";
                 l[i].Bicim = (Style)Application.Current.Resources[i == 0 ? (object)"Ana" : typeof(Button)];
             }
-            Bul<TextBlock>("CozumBaslik").Text = baslik;
+            Bul<TextBlock>("CozumBaslik").Text = baslik ?? T("Nasıl çözerim");
             Bul<TextBlock>("CozumBaslik").Visibility = l.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             Bul<ItemsControl>("Cozumler").ItemsSource = l;
         }
@@ -78,37 +78,37 @@ namespace Wymcmd
             if (t != null)
             {
                 int n = SonrakiSayi(t);
-                if (n > 0) Sonuc("\uE7BA", "Uyari", "Çözüm yetmedi, " + n + " kez daha geldi", "Denenen: " + t.Ne + " (" + t.Zaman.ToString("dd.MM HH:mm") + "). Aşağıdaki sıradaki yolu dene.");
-                else if (t.Yetti) Sonuc("\uE73E", "Yesil", "Çözüldü görünüyor", t.Ne + ". " + (t.Duzen > 0 ? "Eskiden " + Sure(t.Duzen) + (t.Duzen < 60 ? "da" : t.Duzen < 48 * 60 ? "te" : "de") + " bir gelirdi, " : "") + "izlenen " + Sure(t.IzlenenDk) + " içinde bir daha gelmedi.");
-                else Sonuc("\uE823", "Yazi", "Uygulandı, takip ediliyor", t.Ne + ". Şimdilik gelmedi. Kesin demek için izleme açıkken yaklaşık " + Sure(t.GerekenDk - t.IzlenenDk) + " daha geçmeli.");
+                if (n > 0) Sonuc("\uE7BA", "Uyari", T("Çözüm yetmedi, {0} kez daha geldi", n), T("Denenen: {0} ({1}). Aşağıdaki sıradaki yolu dene.", T(t.Ne), Yazim.Kisa(t.Zaman)));
+                else if (t.Yetti) Sonuc("\uE73E", "Yesil", T("Çözüldü görünüyor"), t.Duzen > 0 ? T("{0}. Önceden {1} arayla geliyordu, izlenen {2} içinde bir daha gelmedi.", T(t.Ne), Sure(t.Duzen), Sure(t.IzlenenDk)) : T("{0}. İzlenen {1} içinde bir daha gelmedi.", T(t.Ne), Sure(t.IzlenenDk)));
+                else Sonuc("\uE823", "Yazi", T("Uygulandı, takip ediliyor"), T("{0}. Şimdilik gelmedi. Kesin demek için izleme açıkken yaklaşık {1} daha geçmeli.", T(t.Ne), Sure(t.GerekenDk - t.IzlenenDk)));
                 return;
             }
 
             if (o.Aday != null)
             {
                 bool acik = gorev != null ? gorev.Acik : baslangic ?? o.Aday.Acik;
-                Sonuc(acik ? "\uE946" : "\uE73E", acik ? "Yazi" : "Yesil", acik ? "Açık, çalışınca siyah pencere gösterebilir" : "Kapalı, pencere açmaz", acik ? "Rahatsız ettiğinden emin değilsen dokunma. Pencere gerçekten gelirse \"Açanlar\" listesinde görürsün." : "");
+                Sonuc(acik ? "\uE946" : "\uE73E", acik ? "Yazi" : "Yesil", acik ? T("Açık, çalışınca siyah pencere gösterebilir") : T("Kapalı, pencere açmaz"), acik ? T("Rahatsız ettiğinden emin değilsen dokunma. Pencere gerçekten gelirse \"Açanlar\" listesinde görürsün.") : "");
                 return;
             }
 
             string neden;
             switch (o.Tur)
             {
-                case "gorev": neden = "Bu bir zamanlanmış görev. Windows onu zamanı gelince kendiliğinden çalıştırıyor, işi bitince pencere kapanıyor."; break;
-                case "baslangic": neden = "Windows açılırken kendiliğinden başlıyor, işi bitince pencere kapanıyor."; break;
-                case "hizmet": neden = "Bir Windows hizmeti arka planda komut çalıştırıyor, iş bitince pencere kapanıyor."; break;
-                case "kullanici": neden = "Masaüstünden, bir klasörden ya da Başlat'tan açılmış. İçindeki komut bitince pencere hemen kapanır, bu normaldir."; break;
-                case "bilinmiyor": neden = "Açan program, wymcmd göremeden kapanmış. Aşağıdakilerle sonraki gelişinde bulunabilir."; break;
-                default: neden = o.Baslik + " arka planda bir komut çalıştırıyor, komut bitince pencere kapanıyor."; break;
+                case "gorev": neden = T("Bu bir zamanlanmış görev. Windows onu zamanı gelince kendiliğinden çalıştırıyor, işi bitince pencere kapanıyor."); break;
+                case "baslangic": neden = T("Windows açılırken kendiliğinden başlıyor, işi bitince pencere kapanıyor."); break;
+                case "hizmet": neden = T("Bir Windows hizmeti arka planda komut çalıştırıyor, iş bitince pencere kapanıyor."); break;
+                case "kullanici": neden = T("Masaüstünden, bir klasörden ya da Başlat'tan açılmış. İçindeki komut bitince pencere hemen kapanır, bu normaldir."); break;
+                case "bilinmiyor": neden = T("Açan program, wymcmd göremeden kapanmış. Aşağıdakilerle sonraki gelişinde bulunabilir."); break;
+                default: neden = T("{0} arka planda bir komut çalıştırıyor, komut bitince pencere kapanıyor.", Yazim.Baslik(o)); break;
             }
             if (o.Surec != null && o.Bitis == null && o.Sure == null)
-                Sonuc("\uE768", "Yazi", "Şu an açık", neden);
+                Sonuc("\uE768", "Yazi", T("Şu an açık"), neden);
             else if (Sonuclar.Hata(o))
-                Sonuc("\uE7BA", "Uyari", "Hatayla kapanıyor: " + Sonuclar.Kod(o.CikisKodu.Value), neden + " Son çalışmada iş tamamlanmamış olabilir.");
+                Sonuc("\uE7BA", "Uyari", T("Hatayla kapanıyor: {0}", Sonuclar.Kod(o.CikisKodu.Value)), neden + " " + T("Son çalışmada iş tamamlanmamış olabilir."));
             else if (o.CikisKodu == 0)
-                Sonuc("\uE73E", "Yesil", "İşini bitirip kapanıyor, hata yok", neden);
+                Sonuc("\uE73E", "Yesil", T("İşini bitirip kapanıyor, hata yok"), neden);
             else
-                Sonuc("\uE946", "Yazi", o.CikisKodu != null ? "Pencere elle kapatılmış" : "Açılıp kapanıyor", neden);
+                Sonuc("\uE946", "Yazi", o.CikisKodu != null ? T("Pencere elle kapatılmış") : T("Açılıp kapanıyor"), neden);
         }
 
         // ---- çözümler ----
@@ -135,67 +135,68 @@ namespace Wymcmd
         {
             var l = new List<Cozum>();
             bool supheli = o.Uyari.Count > 0;
-            if (supheli) l.Add(C("Virüs taraması yap", "Bakmaya değer bir işaret var. Önce Windows Güvenliği ile hızlı tarama yap.", "Taramayı aç", () => Calistir("windowsdefender://threat/", "")));
+            if (supheli) l.Add(C(T("Virüs taraması yap"), T("Bakmaya değer bir işaret var. Önce Windows Güvenliği ile hızlı tarama yap."), T("Taramayı aç"), () => Calistir("windowsdefender://threat/", "")));
 
             switch (o.Tur)
             {
                 case "gorev":
                     if (o.GorevYol == "" || g == null)
                     {
-                        l.Add(C("Görev Zamanlayıcı'da bul", o.GorevYol == "" ? "Görevin adı kesin bulunamadı. " + o.Oneri : "Bu görev artık yok ya da okumaya iznimiz yok.", "Görev Zamanlayıcı", () => Calistir("taskschd.msc", "")));
+                        l.Add(C(T("Görev Zamanlayıcı'da bul"), o.GorevYol == "" ? (o.GorevTahmin != "" ? T("Hangi görev olduğu kesinleşmedi, bu yüzden buradan değiştirmiyorum. En yakın tahmin: {0}", o.GorevTahmin) : T("Hangi görev olduğu bulunamadı. Görev Zamanlayıcı'da bu komutu çalıştıran görevi arayabilirsin.")) : T("Bu görev artık yok ya da okumaya iznimiz yok."), T("Görev Zamanlayıcı"), () => Calistir("taskschd.msc", "")));
+                        if (o.GorevYol == "" && !Gunluk.Acik) l.Add(C(T("Sonrakinde kesin bulunsun"), T("Windows'un görev geçmişi açılırsa görevin adı işlem numarasından kesin öğrenilir. Bir kez yönetici onayı ister."), T("Geçmişi aç"), GunluguAc));
                         break;
                     }
-                    if (g.Penceresiz) l.Add(C("Penceresiz çalışıyor", "Görev işini yapıyor, siyah pencere göstermiyor. İstersen eski hâline dönebilirsin.", "Eski hâline döndür", () => GorevUygula(o, "goster", null)));
-                    else if (g.Acik && g.Uygun) l.Add(C("Penceresiz çalıştır", "En iyi yol bu. Görev işini yapmaya devam eder, siyah pencere hiç görünmez.", "Penceresiz yap", () =>
-                        Sor("Görev penceresiz çalışsın mı?", o.Baslik + " aynı işi görünmeden yapar. Görevin eski hâli yedeklenir, buradan geri alabilirsin. Bundan sonra Görev Zamanlayıcı bu görevin hata kodunu göstermeyebilir. Görevi kuran program güncellenirse ayar eski hâline dönebilir.", "Penceresiz yap", () => GorevUygula(o, "gizle", "Görev penceresiz yapıldı"))));
-                    if (g.Acik) l.Add(C("Görevi tamamen kapat", o.GorevYol.StartsWith("\\Microsoft\\", StringComparison.OrdinalIgnoreCase) ? "Windows'un kendi görevi, kapatmak son çare olsun." : "Bu işe hiç ihtiyacın yoksa. Bir programın güncelleme ya da yedekleme işi olabilir.", "Görevi kapat", () =>
-                        Sor("Bu görev kapatılsın mı?", o.Baslik + " bundan sonra kendiliğinden çalışmaz. İstediğinde buradan yeniden açabilirsin.", "Görevi kapat", () => GorevUygula(o, "kapat", "Görev kapatıldı"))));
-                    else l.Add(C("Görev kapalı", "Artık çalışmıyor. Bir şey eksik kalırsa yeniden aç.", "Yeniden aç", () => GorevUygula(o, "ac", null)));
+                    if (g.Penceresiz) l.Add(C(T("Penceresiz çalışıyor"), T("Görev işini yapıyor, siyah pencere göstermiyor. İstersen eski hâline dönebilirsin."), T("Eski hâline döndür"), () => GorevUygula(o, "goster", null)));
+                    else if (g.Acik && g.Uygun) l.Add(C(T("Penceresiz çalıştır"), T("En iyi yol bu. Görev işini yapmaya devam eder, siyah pencere hiç görünmez."), T("Penceresiz yap"), () =>
+                        Sor(T("Görev penceresiz çalışsın mı?"), T("{0} aynı işi görünmeden yapar. Buradan geri alabilirsin. Bundan sonra Görev Zamanlayıcı bu görevin hata kodunu göstermeyebilir. Görevi kuran program güncellenirse ayar eski hâline dönebilir.", o.Baslik), T("Penceresiz yap"), () => GorevUygula(o, "gizle", T("Görev penceresiz yapıldı")))));
+                    if (g.Acik) l.Add(C(T("Görevi tamamen kapat"), o.GorevYol.StartsWith("\\Microsoft\\", StringComparison.OrdinalIgnoreCase) ? T("Windows'un kendi görevi, kapatmak son çare olsun.") : T("Bu işe hiç ihtiyacın yoksa. Bir programın güncelleme ya da yedekleme işi olabilir."), T("Görevi kapat"), () =>
+                        Sor(T("Bu görev kapatılsın mı?"), T("{0} bundan sonra kendiliğinden çalışmaz. İstediğinde buradan yeniden açabilirsin.", o.Baslik), T("Görevi kapat"), () => GorevUygula(o, "kapat", T("Görev kapatıldı")))));
+                    else l.Add(C(T("Görev kapalı"), T("Artık çalışmıyor. Bir şey eksik kalırsa yeniden aç."), T("Yeniden aç"), () => GorevUygula(o, "ac", null)));
                     break;
 
                 case "baslangic":
-                    if (baslangic == null) l.Add(C("Başlangıç kaydı artık yok", "Windows açılırken bir daha çalışmaz.", "", null));
-                    else if (baslangic == true) l.Add(C("Windows ile açılmasın", "Program silinmez, yalnız kendiliğinden başlamaz. İstediğinde buradan geri açabilirsin.", "Başlangıçtan kapat", () => BaslangicUygula(o, false)));
-                    else l.Add(C("Başlangıçta kapalı", "Windows açılırken çalışmıyor.", "Yeniden aç", () => BaslangicUygula(o, true)));
+                    if (baslangic == null) l.Add(C(T("Başlangıç kaydı artık yok"), T("Windows açılırken bir daha çalışmaz."), "", null));
+                    else if (baslangic == true) l.Add(C(T("Windows ile açılmasın"), T("Program silinmez, yalnız kendiliğinden başlamaz. İstediğinde buradan geri açabilirsin."), T("Başlangıçtan kapat"), () => BaslangicUygula(o, false)));
+                    else l.Add(C(T("Başlangıçta kapalı"), T("Windows açılırken çalışmıyor."), T("Yeniden aç"), () => BaslangicUygula(o, true)));
                     break;
 
                 case "hizmet":
-                    l.Add(C("Hizmetin programını güncelle", "Pencere göstermesi çoğu zaman programın eski sürümündendir. Hizmetin hangi programa ait olduğuna aşağıdaki dosya yolundan bak.", "Yüklü uygulamalar", () => Calistir("ms-settings:appsfeatures", "")));
-                    l.Add(C("Hizmeti durdurup dene", "Listede \"" + o.Baslik + "\" adını bul, sağ tıklayıp Durdur de. Pencere gelmez olursa sebep odur. Tanımadığın Windows hizmetlerine dokunma.", "Hizmetleri aç", () => Calistir("services.msc", "")));
+                    l.Add(C(T("Hizmetin programını güncelle"), T("Pencere göstermesi çoğu zaman programın eski sürümündendir. Hizmetin hangi programa ait olduğuna aşağıdaki dosya yolundan bak."), T("Yüklü uygulamalar"), () => Calistir("ms-settings:appsfeatures", "")));
+                    l.Add(C(T("Hizmeti durdurup dene"), T("Listede \"{0}\" adını bul, sağ tıklayıp Durdur de. Pencere gelmez olursa sebep odur. Tanımadığın Windows hizmetlerine dokunma.", o.Baslik), T("Hizmetleri aç"), () => Calistir("services.msc", "")));
                     break;
 
                 case "kullanici":
-                    if (AcikKomut(o) != null && !supheli) l.Add(AcikTut(o, "Hemen kapanıyorsa ne yazdığını gör"));
-                    l.Add(C("Sen açmadıysan başlangıca bak", "Windows açılınca kendiliğinden başlayan programların arasında olabilir.", "Başlangıç ayarları", () => Calistir("ms-settings:startupapps", "")));
+                    if (AcikKomut(o) != null && !supheli) l.Add(AcikTut(o, T("Hemen kapanıyorsa ne yazdığını gör")));
+                    l.Add(C(T("Sen açmadıysan başlangıca bak"), T("Windows açılınca kendiliğinden başlayan programların arasında olabilir."), T("Başlangıç ayarları"), () => Calistir("ms-settings:startupapps", "")));
                     break;
 
                 case "bilinmiyor":
-                    if (!NobetciKur.Acik) l.Add(C("Nöbetçiyi aç", "wymcmd kapalıyken de kaydeder. Ne kadar erken başlarsa açanı görme ihtimali o kadar artar.", "Nöbetçiyi aç", () => NobetciAyarla(true)));
-                    l.Add(C("Olası açanlara bak", "Siyah pencere açabilecek görevler ve başlangıç programları arasında tanıdık bir şey var mı?", "Listeyi göster", () => Bul<RadioButton>("Olasi").IsChecked = true));
+                    if (!NobetciKur.Acik) l.Add(C(T("Nöbetçiyi aç"), T("wymcmd kapalıyken de kaydeder. Ne kadar erken başlarsa açanı görme ihtimali o kadar artar."), T("Nöbetçiyi aç"), () => NobetciAyarla(true)));
+                    l.Add(C(T("Olası açanlara bak"), T("Siyah pencere açabilecek görevler ve başlangıç programları arasında tanıdık bir şey var mı?"), T("Listeyi göster"), () => Bul<RadioButton>("Olasi").IsChecked = true));
                     break;
 
                 default:
-                    l.Add(C("Programı güncelle", o.Baslik + " içinden ya da kendi sitesinden son sürüme geç. Pencereyi gizlemeyi unutan sürümler çoğu zaman güncellemeyle düzelir. Kullanmıyorsan kaldır.", "Yüklü uygulamalar", () => Calistir("ms-settings:appsfeatures", "")));
-                    l.Add(C("Kendiliğinden açılmasın", "Programı yalnız ihtiyacın olunca açarsan arka planda pencere de açamaz.", "Başlangıç ayarları", () => Calistir("ms-settings:startupapps", "")));
-                    if (o.Aday == null && !ayar.Kucultulen.Contains(o.Anahtar)) l.Add(C("Pencereyi önünden çek", "Programdan vazgeçemiyorsan pencere gelince görev çubuğuna insin. Çok hızlı kapananlar yine bir an görünebilir.", "Kendiliğinden küçült", () => { ayar.Kucultulen.Add(o.Anahtar); ayar.Yaz(); Yenile(); }));
+                    l.Add(C(T("Programı güncelle"), T("{0} içinden ya da kendi sitesinden son sürüme geç. Pencereyi gizlemeyi unutan sürümler çoğu zaman güncellemeyle düzelir. Kullanmıyorsan kaldır.", Yazim.Baslik(o)), T("Yüklü uygulamalar"), () => Calistir("ms-settings:appsfeatures", "")));
+                    l.Add(C(T("Kendiliğinden açılmasın"), T("Programı yalnız ihtiyacın olunca açarsan arka planda pencere de açamaz."), T("Başlangıç ayarları"), () => Calistir("ms-settings:startupapps", "")));
+                    if (o.Aday == null && !ayar.Kucultulen.Contains(o.Anahtar)) l.Add(C(T("Pencereyi önünden çek"), T("Programdan vazgeçemiyorsan pencere gelince görev çubuğuna insin. Çok hızlı kapananlar yine bir an görünebilir."), T("Kendiliğinden küçült"), () => { ayar.Kucultulen.Add(o.Anahtar); ayar.Yaz(); Yenile(); }));
                     break;
             }
 
-            if (Sonuclar.Hata(o) && !supheli && (o.Tur == "gorev" || o.Tur == "baslangic") && AcikKomut(o) != null) l.Add(AcikTut(o, "Hatanın ne olduğunu gör"));
+            if (Sonuclar.Hata(o) && !supheli && (o.Tur == "gorev" || o.Tur == "baslangic") && AcikKomut(o) != null) l.Add(AcikTut(o, T("Hatanın ne olduğunu gör")));
 
             if (o.Aday == null && o.Tur != "bilinmiyor")
             {
                 var t = TakipBul(o);
-                if (t == null) l.Add(C("Başka yolla çözdüysen", "Söyle, takip edeyim. Bir daha gelirse haber veririm, gelmezse çözüldüğünü yazarım.", "Çözdüm, takip et", () => { TakipBaslat(o, "Kendin çözdün"); Yenile(); }));
-                else l.Add(C("Takip açık", "Başlangıcı " + t.Zaman.ToString("dd.MM.yyyy HH:mm") + ".", "Takibi bırak", () => { ayar.Takipler.Remove(t); ayar.Yaz(); Yenile(); }));
+                if (t == null) l.Add(C(T("Başka yolla çözdüysen"), T("Söyle, takip edeyim. Bir daha gelirse haber veririm, gelmezse çözüldüğünü yazarım."), T("Çözdüm, takip et"), () => { TakipBaslat(o, "Kendin çözdün"); Yenile(); }));
+                else l.Add(C(T("Takip açık"), T("Başlangıcı {0}.", Yazim.Kisa(t.Zaman)), T("Takibi bırak"), () => { ayar.Takipler.Remove(t); ayar.Yaz(); Yenile(); }));
             }
             return l;
         }
 
         Cozum AcikTut(Olay o, string baslik)
         {
-            return C(baslik, "Aynı komutu bir kez daha çalıştırır, bu kez pencere kapanmaz. Yazdıklarını ve hatayı okuyabilirsin.", "Açık tutarak çalıştır", () =>
-                Sor("Bu komut yeniden çalıştırılsın mı?", Yazim.Kisalt(o.Komut, 400) + "\n\nKomut ne yapıyorsa bir kez daha yapar. Tanımıyorsan çalıştırma.", "Çalıştır", () =>
+            return C(baslik, T("Aynı komutu bir kez daha çalıştırır, bu kez pencere kapanmaz. Yazdıklarını ve hatayı okuyabilirsin."), T("Açık tutarak çalıştır"), () =>
+                Sor(T("Bu komut yeniden çalıştırılsın mı?"), Yazim.Kisalt(o.Komut, 400) + "\n\n" + T("Komut ne yapıyorsa bir kez daha yapar. Tanımıyorsan çalıştırma."), T("Çalıştır"), () =>
                 {
                     string hedef = Yazim.Hedef(o);
                     try
@@ -210,10 +211,10 @@ namespace Wymcmd
         /// "cmd /c x" ise "/k x" (iş bitince kapanma), değilse komutun tamamı "/k" içinde. Çalıştırılamayacaksa null.
         public static string AcikKomut(Olay o)
         {
-            var m = Regex.Match(o.Komut, "^\\s*(?:\"[^\"]*\\\\cmd\\.exe\"|\"?cmd(?:\\.exe)?\"?|[A-Za-z]:\\\\\\S*\\\\cmd\\.exe)(?=\\s|$)(.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            var m = Regex.Match(o.Komut, "^\\s*(?:\"[^\"]*\\\\cmd\\.exe\"|\"?cmd(?:\\.exe)?\"?|[A-Za-z]:\\\\\\S*\\\\cmd\\.exe)(?=\\s|$)(.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
             if (!m.Success) return o.Komut.Trim() == "" ? null : "/k \"" + o.Komut.Trim() + "\"";
             string arg = m.Groups[1].Value;
-            var c = new Regex("(^|\\s)/c(?=[\\s\"]|$)", RegexOptions.IgnoreCase);
+            var c = new Regex("(^|\\s)/c(?=[\\s\"]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             return c.IsMatch(arg) ? c.Replace(arg, "$1/k", 1).Trim() : null;
         }
 
@@ -234,7 +235,7 @@ namespace Wymcmd
                     }
                     Yenile();
                     if (AdayKipi) AdaylariBul(); else adaylar = null;
-                    if (!oldu) Sor("Görev değiştirilemedi", "Windows izin vermedi ya da onay penceresi kapatıldı. Görev olduğu gibi duruyor.", "Tamam", null);
+                    if (!oldu) Sor(T("Görev değiştirilemedi"), T("Windows izin vermedi ya da onay penceresi kapatıldı. Görev olduğu gibi duruyor."), T("Tamam"), null);
                 });
             }) { IsBackground = true };
             is2.SetApartmentState(ApartmentState.STA);
@@ -245,7 +246,7 @@ namespace Wymcmd
         {
             if (!Adaylar.BaslangicAyarla(o, acik))
             {
-                Sor("Buradan değiştirilemiyor", "Bu kayıt bilgisayarın bütün kullanıcıları için. Açılacak ayar ekranında \"" + o.Baslik + "\" anahtarını değiştir.", "Ayarı aç", () => Calistir("ms-settings:startupapps", ""));
+                Sor(T("Buradan değiştirilemiyor"), T("Bu kayıt bilgisayarın bütün kullanıcıları için. Açılacak ayar ekranında \"{0}\" anahtarını değiştir.", o.Baslik), T("Ayarı aç"), () => Calistir("ms-settings:startupapps", ""));
                 return;
             }
             if (acik) ayar.Takipler.RemoveAll(t => t.Anahtar == o.Anahtar); else TakipBaslat(o, "Başlangıçtan kapatıldı");
@@ -280,7 +281,7 @@ namespace Wymcmd
                 if (t.Bildirildi || !t.Yetti || SonrakiSayi(t) > 0) continue;
                 t.Bildirildi = yaz = yeni = true;
                 var o = olaylar.LastOrDefault(x => x.Anahtar == t.Anahtar);
-                if (o != null && ayar.Bildirim && !(ayar.TamEkrandaSus && TamEkran())) bildirim.Haber("Çözüldü görünüyor: " + o.Baslik, t.Ne + ", o zamandan beri siyah pencere gelmedi.");
+                if (o != null && ayar.Bildirim && !(ayar.TamEkrandaSus && TamEkran())) bildirim.Haber(T("Çözüldü görünüyor: {0}", Yazim.Baslik(o)), T("{0}, o zamandan beri siyah pencere gelmedi.", T(t.Ne)));
             }
             if (yeni) Yenile();
             if (yaz) { takipYazim = DateTime.Now; ayar.Yaz(); }
@@ -313,22 +314,23 @@ namespace Wymcmd
         void DenetlemeYaz(Olay o)
         {
             var d = o.Denetleme;
-            Bul<TextBlock>("DTur").Text = "Bilgisayar kontrolü";
+            Bul<TextBlock>("DTur").Text = T("Bilgisayar kontrolü");
             Bul<TextBox>("DBaslik").Text = o.Baslik;
-            Sonuc(d.Sorun ? "\uE7BA" : "\uE73E", d.Sorun ? "Uyari" : "Yesil", d.Sorun ? "Bakmaya değer" : "Sorun yok", d.Sonuc);
-            CozumleriGoster(d.Sorun ? new List<Cozum> { C(d.Dugme == "" ? "Ne yapabilirsin" : d.Dugme, d.Cozum, d.Dugme, () => DenetlemeDuzelt(d)) } : new List<Cozum>());
+            Sonuc(d.Sorun ? "\uE7BA" : "\uE73E", d.Sorun ? "Uyari" : "Yesil", d.Sorun ? T("Bakmaya değer") : T("Sorun yok"), d.Sonuc);
+            CozumleriGoster(d.Sorun || d.Dugme != "" ? new List<Cozum> { C(d.Dugme == "" ? T("Ne yapabilirsin") : d.Dugme, d.Cozum, d.Dugme, () => DenetlemeDuzelt(d)) } : new List<Cozum>());
         }
 
         void DenetlemeDuzelt(Denetleme d)
         {
             switch (d.Is)
             {
+                case "gunluk": GunluguAc(); break;
                 case "nobetci": NobetciAyarla(true); break;
                 case "regedit": Calistir("regedit.exe", ""); break;
                 case "tarama": Calistir("windowsdefender://threat/", ""); break;
                 case "ortam": Calistir("rundll32.exe", "sysdm.cpl,EditEnvironmentVariables"); break;
                 case "autorun":
-                    Sor("Açılış komutu kaldırılsın mı?", "Komut İstemi bundan sonra bu komutu çalıştırmadan açılır. Eski değer kayıt klasöründeki yedek\\autorun.txt dosyasına yazılır.", "Kaldır", () =>
+                    Sor(T("Açılış komutu kaldırılsın mı?"), T("Komut İstemi bundan sonra bu komutu çalıştırmadan açılır. Eski değer kayıt klasöründeki yedek\\autorun.txt dosyasına yazılır."), T("Kaldır"), () =>
                     {
                         try
                         {

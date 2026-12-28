@@ -82,6 +82,7 @@
               <Button x:Name="Dene" Style="{StaticResource Ana}" Content="Deneme penceresi aç" HorizontalAlignment="Center"/>
               <Button x:Name="OlasiGit" Style="{StaticResource Baglanti}" Content="Olası açanlara bak" HorizontalAlignment="Center" Margin="0,8,0,0"/>
               <Button x:Name="KontrolGit" Style="{StaticResource Baglanti}" Content="Bilgisayarı kontrol et" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+              <Button x:Name="GecmisGit" Style="{StaticResource Baglanti}" Content="Kapalıyken çalışan görevlere bak" HorizontalAlignment="Center" Margin="0,2,0,0"/>
             </StackPanel>
 
             <ScrollViewer x:Name="Detay" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed">
@@ -185,7 +186,16 @@
               <TextBlock Text="Kapalıyken de kaydet"/>
               <TextBlock Text="Küçük bir nöbetçi arkada izler, Windows ile kendisi başlar." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
             </StackPanel></CheckBox>
+            <DockPanel Margin="0,6,0,0">
+              <TextBlock Text="Dil" VerticalAlignment="Center"/>
+              <Border Background="{StaticResource Yuzey}" CornerRadius="8" Padding="3" HorizontalAlignment="Right"><StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="Diltr" GroupName="d" Style="{StaticResource Parca}" Content="Türkçe" MinWidth="76"/>
+                <RadioButton x:Name="Dilen" GroupName="d" Style="{StaticResource Parca}" Content="English" MinWidth="76"/>
+              </StackPanel></Border>
+            </DockPanel>
             <Border Height="1" Background="{StaticResource Cizgi}" Margin="0,8"/>
+            <Button x:Name="AGecmis" Style="{StaticResource Baglanti}" Content="Kapalıyken çalışan görevlere bak" Margin="-6,0"/>
+            <Button x:Name="ADisa" Style="{StaticResource Baglanti}" Content="Kayıtları dışa aktar" Margin="-6,0"/>
             <Button x:Name="ADene" Style="{StaticResource Baglanti}" Content="Deneme penceresi aç" Margin="-6,0"/>
             <Button x:Name="AZamanlayici" Style="{StaticResource Baglanti}" Content="Görev Zamanlayıcı'yı aç" Margin="-6,0"/>
             <Button x:Name="AKlasor" Style="{StaticResource Baglanti}" Content="Kayıt klasörünü aç" Margin="-6,0"/>

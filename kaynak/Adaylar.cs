@@ -96,6 +96,7 @@ namespace Wymcmd
                 string arg = (string)e.Arguments ?? "";
                 var o = Yeni((string)g.Name, "gorev", ((string)e.Path).Trim() + (arg == "" ? "" : " " + arg), yol);
                 o.GorevYol = (string)g.Path;
+                o.Arguman = arg;
                 o.Aday.Yer = o.GorevYol;
                 o.Aday.Acik = (bool)g.Enabled;
                 DateTime n = g.NextRunTime, s = g.LastRunTime;
@@ -112,22 +113,22 @@ namespace Wymcmd
             foreach (dynamic t in d.Triggers)
                 switch ((int)t.Type)
                 {
-                    case 9: return "oturum açılınca";
-                    case 8: return "bilgisayar açılınca";
-                    case 6: return "bilgisayar boştayken";
-                    case 0: return "bir olay olunca";
-                    case 11: return "oturum kilitlenip açılınca";
+                    case 9: return Dil.T("oturum açılınca");
+                    case 8: return Dil.T("bilgisayar açılınca");
+                    case 6: return Dil.T("bilgisayar boştayken");
+                    case 0: return Dil.T("bir olay olunca");
+                    case 11: return Dil.T("oturum kilitlenip açılınca");
                 }
-            return "zamanı belli değil";
+            return Dil.T("zamanı belli değil");
         }
 
         static string Ileri(DateTime t)
         {
             var f = t - DateTime.Now;
-            if (f.TotalMinutes < 60) return Math.Max(1, (int)f.TotalMinutes) + " dk sonra";
-            if (t.Date == DateTime.Today) return "bugün " + t.ToString("HH:mm");
-            if (t.Date == DateTime.Today.AddDays(1)) return "yarın " + t.ToString("HH:mm");
-            return t.ToString("dd.MM HH:mm");
+            if (f.TotalMinutes < 60) return Dil.T("{0} dk sonra", Math.Max(1, (int)f.TotalMinutes));
+            if (t.Date == DateTime.Today) return Dil.T("bugün {0}", t.ToString("HH:mm"));
+            if (t.Date == DateTime.Today.AddDays(1)) return Dil.T("yarın {0}", t.ToString("HH:mm"));
+            return t.ToString(Dil.Tr ? "dd.MM HH:mm" : "MMM d, HH:mm");
         }
 
         static void BaslangicKayitlari(List<Olay> l)
@@ -170,6 +171,7 @@ namespace Wymcmd
                     }
                     if (!KonsolMu(yol)) continue;
                     var o = Yeni(Path.GetFileNameWithoutExtension(f), "baslangic", "\"" + yol + "\"" + (arg == "" ? "" : " " + arg), yol);
+                    o.Arguman = arg;
                     o.Aday.Acik = Onayli(yer == Environment.SpecialFolder.Startup ? RegistryHive.CurrentUser : RegistryHive.LocalMachine, "StartupFolder", Path.GetFileName(f));
                     o.Aday.Yer = f;
                     l.Add(o);
@@ -179,7 +181,7 @@ namespace Wymcmd
 
         static Olay Yeni(string ad, string tur, string komut, string yol)
         {
-            return new Olay { Tur = tur, Baslik = ad, Komut = komut, Ne = Path.GetFileName(yol), Dosya = yol, Uyari = Denetim.Komut(komut), Aday = new Aday { Baslangic = tur == "baslangic", Zaman = tur == "baslangic" ? "oturum açılınca" : "" } };
+            return new Olay { Tur = tur, Baslik = ad, Komut = komut, Ne = Path.GetFileName(yol), Dosya = yol, Uyari = Denetim.Komut(komut), Aday = new Aday { Baslangic = tur == "baslangic", Zaman = tur == "baslangic" ? Dil.T("oturum açılınca") : "" } };
         }
 
         /// Görev Yöneticisi'nde kapatılan başlangıç programının ilk baytı tek sayıdır.
@@ -195,7 +197,7 @@ namespace Wymcmd
 
         static string Program1(string komut)
         {
-            var m = Regex.Match(komut, "^\\s*(\"([^\"]+)\"|(.+?\\.(exe|bat|cmd|com))(?=\\s|$)|(\\S+))", RegexOptions.IgnoreCase);
+            var m = Regex.Match(komut, "^\\s*(\"([^\"]+)\"|(.+?\\.(exe|bat|cmd|com))(?=\\s|$)|(\\S+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             return m.Groups[2].Success ? m.Groups[2].Value : m.Groups[1].Value;
         }
 

@@ -32,14 +32,14 @@ namespace Wymcmd
         {
             string yer = o.Dosya + " " + o.GorevYol + " " + (o.Tur == "gorev" || o.Tur == "baslangic" ? o.Komut : ""), sonuc = "";
             for (int i = 0; i < Acanlar.GetLength(0); i++)
-                if (Regex.IsMatch(yer, Acanlar[i, 0], RegexOptions.IgnoreCase)) { sonuc = Acanlar[i, 1]; break; }
+                if (Regex.IsMatch(yer, Acanlar[i, 0], RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) { sonuc = Dil.T(Acanlar[i, 1]); break; }
 
             // "cmd /c tasklist ..." gibi sarılmışsa içteki komuta bak
-            string k = Regex.Replace(o.Komut, "^\\s*\"?([A-Za-z]:\\\\[^\"]*\\\\)?cmd(\\.exe)?\"?\\s+(/[a-z]\\S*\\s+)*", "", RegexOptions.IgnoreCase);
-            var m = Regex.Match(k, "^[\"\\s]*(?:[A-Za-z]:\\\\(?:[^\"<>|]*\\\\)?)?([\\w.-]+?)(?:\\.exe)?(?=[\"\\s]|$)", RegexOptions.IgnoreCase);
+            string k = Regex.Replace(o.Komut, "^\\s*\"?([A-Za-z]:\\\\[^\"]*\\\\)?cmd(\\.exe)?\"?\\s+(/[a-z]\\S*\\s+)*", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            var m = Regex.Match(k, "^[\"\\s]*(?:[A-Za-z]:\\\\(?:[^\"<>|]*\\\\)?)?([\\w.-]+?)(?:\\.exe)?(?=[\"\\s]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (m.Success)
                 for (int i = 0; i < Komutlar.GetLength(0); i++)
-                    if (Izleyici.Es(m.Groups[1].Value, Komutlar[i, 0])) { sonuc += (sonuc == "" ? "" : " ") + "Komut, " + Komutlar[i, 1] + "."; break; }
+                    if (Izleyici.Es(m.Groups[1].Value, Komutlar[i, 0])) { sonuc += (sonuc == "" ? "" : " ") + Dil.T("Komut, {0}.", Dil.T(Komutlar[i, 1])); break; }
             return sonuc;
         }
     }

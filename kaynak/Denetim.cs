@@ -19,26 +19,40 @@ namespace Wymcmd
         public static List<string> Komut(string k)
         {
             var l = new List<string>();
-            if (Var(k, @"(powershell|pwsh).*\s-e(nc?|ncodedcommand|c)?\s+[A-Za-z0-9+/=]{16,}")) l.Add("Komutun içeriği okunmasın diye şifrelenmiş gibi yazılmış.");
+            string acik = Acilmis(k);
+            if (acik != "") { l.Add("Komutun içeriği okunmasın diye şifrelenmiş gibi yazılmış."); k += " " + acik; } // gizlenen kısım da denetlenir
             if (Var(k, @"downloadstring|downloadfile|invoke-webrequest|\biwr\b|start-bitstransfer|certutil.*-urlcache|mshta(\.exe)?""?\s+""?https?:|\bcurl(\.exe)?\b.*https?:")) l.Add("Komut internetten bir şey indiriyor.");
             if (Var(k, @"\\(AppData\\Local\\Temp|Windows\\Temp|Users\\Public)\\|%temp%")) l.Add("Geçici ya da herkese açık klasördeki bir dosyayı kullanıyor.");
             return l;
         }
 
+        /// "-EncodedCommand" ile gizlenmiş PowerShell komutunun okunur hâli; gizlenmemişse boş.
+        public static string Acilmis(string k)
+        {
+            var m = Regex.Match(k, @"(?:powershell|pwsh).*?\s[-/]e(?:c|n[a-z]*)?\s+[""']?([A-Za-z0-9+/=]{16,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+            if (!m.Success) return "";
+            try { return System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(m.Groups[1].Value)).Trim('\0', ' ', '\r', '\n'); }
+            catch (FormatException) { return ""; }
+        }
+
         public static bool SupheliYer(string yol) { return Var(yol, @"\\(Temp|Downloads|Users\\Public)\\"); }
 
-        static bool Var(string k, string desen) { return Regex.IsMatch(k, desen, RegexOptions.IgnoreCase); }
+        static bool Var(string k, string desen) { return Regex.IsMatch(k, desen, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant); }
 
         public static string Imza(string yol)
         {
             if (string.IsNullOrEmpty(yol) || !File.Exists(yol)) return "";
             string s;
             lock (onbellek) if (onbellek.TryGetValue(yol, out s)) return s;
-            string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
             uint sonuc = Dogrula(yol);
             if (sonuc == 0) { s = "Geçerli"; try { s = Yayinci(X509Certificate.CreateFromSignedFile(yol).Subject) + " (geçerli)"; } catch { } }
-            else if (yol.StartsWith(win, StringComparison.OrdinalIgnoreCase)) s = "Windows klasöründeki dosya";
-            else if (sonuc == 0x800B0100) s = Yok;
+            else if (sonuc == 0x800B0100)
+            {
+                // Windows'un kendi dosyalarının imzası dosyada değil, ayrı bir katalogda durur
+                string kat = Katalog(yol);
+                if (kat == null || Dogrula(kat) != 0) s = Yok;
+                else { s = "Geçerli"; try { s = Yayinci(X509Certificate.CreateFromSignedFile(kat).Subject) + " (geçerli)"; } catch { } }
+            }
             else s = "Doğrulanamadı";
             lock (onbellek) onbellek[yol] = s;
             return s;
@@ -66,6 +80,44 @@ namespace Wymcmd
             }
             finally { Marshal.DestroyStructure(pd, typeof(WTFile)); Marshal.FreeHGlobal(pd); }
         }
+
+        /// Dosyanın özetini taşıyan Windows kataloğu; yoksa null.
+        static string Katalog(string yol)
+        {
+            IntPtr y;
+            if (!CryptCATAdminAcquireContext2(out y, IntPtr.Zero, "SHA256", IntPtr.Zero, 0)) return null;
+            try
+            {
+                using (var f = new FileStream(yol, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    uint n = 0;
+                    CryptCATAdminCalcHashFromFileHandle2(y, f.SafeFileHandle, ref n, null, 0);
+                    if (n == 0) return null;
+                    var ozet = new byte[n];
+                    if (!CryptCATAdminCalcHashFromFileHandle2(y, f.SafeFileHandle, ref n, ozet, 0)) return null;
+                    IntPtr k = CryptCATAdminEnumCatalogFromHash(y, ozet, n, 0, IntPtr.Zero);
+                    if (k == IntPtr.Zero) return null;
+                    try
+                    {
+                        var b = new KatalogBilgi { boy = (uint)Marshal.SizeOf(typeof(KatalogBilgi)) };
+                        return CryptCATCatalogInfoFromContext(k, ref b, 0) ? b.dosya : null;
+                    }
+                    finally { CryptCATAdminReleaseCatalogContext(y, k, 0); }
+                }
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            finally { CryptCATAdminReleaseContext(y, 0); }
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct KatalogBilgi { public uint boy; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string dosya; }
+        [DllImport("wintrust.dll", CharSet = CharSet.Unicode)] static extern bool CryptCATAdminAcquireContext2(out IntPtr y, IntPtr alt, string ozet, IntPtr ilke, uint b);
+        [DllImport("wintrust.dll")] static extern bool CryptCATAdminCalcHashFromFileHandle2(IntPtr y, Microsoft.Win32.SafeHandles.SafeFileHandle f, ref uint n, byte[] ozet, uint b);
+        [DllImport("wintrust.dll")] static extern IntPtr CryptCATAdminEnumCatalogFromHash(IntPtr y, byte[] ozet, uint n, uint b, IntPtr onceki);
+        [DllImport("wintrust.dll", CharSet = CharSet.Unicode)] static extern bool CryptCATCatalogInfoFromContext(IntPtr k, ref KatalogBilgi b, uint x);
+        [DllImport("wintrust.dll")] static extern bool CryptCATAdminReleaseCatalogContext(IntPtr y, IntPtr k, uint b);
+        [DllImport("wintrust.dll")] static extern bool CryptCATAdminReleaseContext(IntPtr y, uint b);
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct WTFile { public uint boy; [MarshalAs(UnmanagedType.LPWStr)] public string yol; public IntPtr h, tur; }
@@ -99,6 +151,24 @@ namespace Wymcmd
         public static bool PenceresizMi(string yol, string arg)
         {
             return (yol ?? "").Trim('"', ' ').EndsWith("conhost.exe", StringComparison.OrdinalIgnoreCase) && (arg ?? "").TrimStart().StartsWith("--headless", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// Programı penceresiz çalıştıran hâle getirir.
+        public static void Sar(ref string yol, ref string arg)
+        {
+            arg = "--headless \"" + yol.Trim('"', ' ') + "\"" + (string.IsNullOrEmpty(arg) ? "" : " " + arg);
+            yol = @"%SystemRoot%\System32\conhost.exe";
+        }
+
+        /// Sar'ın tersi. Eski hâl yedek dosyasından değil görevin kendisinden çıkarılır: yedeği başka bir program değiştirmiş olabilir.
+        public static bool Soy(ref string yol, ref string arg)
+        {
+            if (!PenceresizMi(yol, arg)) return false;
+            var m = Regex.Match(arg, "^\\s*--headless\\s+(?:\"([^\"]+)\"|([^\\s\"-][^\\s\"]*))(?:\\s+(.*))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+            if (!m.Success) return false;
+            yol = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+            arg = m.Groups[3].Value;
+            return true;
         }
 
         /// null: görev yok ya da okunamıyor
@@ -157,6 +227,18 @@ namespace Wymcmd
             return Oldu(is1, yol);
         }
 
+        /// Yalnız kullanıcının elinde bir kopya bulunsun diye; program bu dosyayı geri okumaz.
+        static void Yedekle(string yol, string xml)
+        {
+            if (!Kayit.Yazma) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Yedek(yol)));
+                if (!File.Exists(Yedek(yol))) File.WriteAllText(Yedek(yol), xml, System.Text.Encoding.Unicode);
+            }
+            catch (Exception e) { Kayit.Hata("yedek", e); }
+        }
+
         static string Yedek(string yol) { return Path.Combine(Kayit.Klasor, "yedek", yol.Trim('\\').Replace('\\', '~') + ".xml"); }
 
         public static void Yap(string is1, string yol) { lock (Kilit) Degistir(is1, yol); }
@@ -168,32 +250,26 @@ namespace Wymcmd
             dynamic d = g.Definition;
             if (is1 == "gizle")
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(Yedek(yol)));
-                File.WriteAllText(Yedek(yol), (string)g.Xml, System.Text.Encoding.Unicode);
+                Yedekle(yol, (string)g.Xml);
                 foreach (dynamic e in d.Actions)
                 {
                     if ((int)e.Type != 0 || PenceresizMi((string)e.Path, (string)e.Arguments)) continue;
-                    string asil = Adaylar.Coz((string)e.Path);
+                    string asil = Adaylar.Coz((string)e.Path ?? ""), arg = (string)e.Arguments ?? "";
                     if (!Adaylar.KonsolMu(asil)) continue;
-                    string arg = (string)e.Arguments ?? "";
-                    e.Path = @"%SystemRoot%\System32\conhost.exe";
-                    e.Arguments = "--headless \"" + asil + "\"" + (arg == "" ? "" : " " + arg);
+                    Sar(ref asil, ref arg);
+                    e.Path = asil;
+                    e.Arguments = arg;
                 }
             }
             else
-            {
-                dynamic z = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
-                z.Connect();
-                dynamic eski = z.NewTask(0);
-                eski.XmlText = File.ReadAllText(Yedek(yol), System.Text.Encoding.Unicode);
-                for (int i = 1; i <= (int)d.Actions.Count; i++)
+                foreach (dynamic e in d.Actions)
                 {
-                    dynamic e = d.Actions.Item(i), y = eski.Actions.Item(i);
-                    if ((int)e.Type != 0 || !PenceresizMi((string)e.Path, (string)e.Arguments)) continue;
-                    e.Path = (string)y.Path;
-                    e.Arguments = (string)y.Arguments ?? "";
+                    if ((int)e.Type != 0) continue;
+                    string p = (string)e.Path ?? "", arg = (string)e.Arguments ?? "";
+                    if (!Soy(ref p, ref arg)) continue;
+                    e.Path = p;
+                    e.Arguments = arg;
                 }
-            }
             Klasor(yol).RegisterTaskDefinition(yol.Substring(yol.LastIndexOf('\\') + 1), d, 4, null, null, (int)d.Principal.LogonType);
         }
     }
@@ -215,12 +291,15 @@ namespace Wymcmd
     class Ayar
     {
         public bool Bildirim { get; set; }
+        /// "tr", "en" ya da boş (Windows'un dili)
+        public string Dil { get; set; }
+        public int Surum { get; set; }
         public bool TamEkrandaSus { get; set; }
         public bool ArkaPlanSoylendi { get; set; }
         public List<string> Susturulan { get; set; }
         public List<string> Kucultulen { get; set; }
         public List<Takip> Takipler { get; set; }
-        public Ayar() { Bildirim = TamEkrandaSus = true; Susturulan = new List<string>(); Kucultulen = new List<string>(); Takipler = new List<Takip>(); }
+        public Ayar() { Dil = ""; Bildirim = TamEkrandaSus = true; Susturulan = new List<string>(); Kucultulen = new List<string>(); Takipler = new List<Takip>(); }
 
         static string Dosya { get { return Path.Combine(Kayit.Klasor, "ayarlar.json"); } }
 
@@ -228,7 +307,7 @@ namespace Wymcmd
         {
             try
             {
-                if (!File.Exists(Dosya)) return new Ayar();
+                if (!File.Exists(Dosya)) return new Ayar { Surum = 2 };
                 var a = new JavaScriptSerializer().Deserialize<Ayar>(File.ReadAllText(Dosya)) ?? new Ayar();
                 foreach (var t in a.Takipler) t.Zaman = t.Zaman.ToLocalTime();
                 return a;
@@ -237,9 +316,36 @@ namespace Wymcmd
             return new Ayar();
         }
 
+        /// Eski sürüm açanı ekrandaki adıyla tanıyordu; susturma, küçültme ve takipler yeni kimliğe taşınır.
+        public void Tasi(List<Olay> olaylar)
+        {
+            if (Surum >= 2) return;
+            Func<string, List<string>> yeni = k =>
+            {
+                var l = new List<string>();
+                foreach (var o in olaylar) if (o.Tur + "|" + o.Baslik == k && !l.Contains(o.Anahtar)) l.Add(o.Anahtar);
+                return l;
+            };
+            Susturulan = Cevir(Susturulan, yeni);
+            Kucultulen = Cevir(Kucultulen, yeni);
+            var t = new List<Takip>();
+            foreach (var x in Takipler)
+                foreach (var a in yeni(x.Anahtar))
+                    t.Add(new Takip { Anahtar = a, Ne = x.Ne, Zaman = x.Zaman, IzlenenDk = x.IzlenenDk, Duzen = x.Duzen, Bildirildi = x.Bildirildi });
+            Takipler = t;
+            Surum = 2;
+        }
+
+        static List<string> Cevir(List<string> l, Func<string, List<string>> f)
+        {
+            var s = new List<string>();
+            foreach (var k in l) s.AddRange(f(k));
+            return s;
+        }
+
         public void Yaz()
         {
-            try { Directory.CreateDirectory(Kayit.Klasor); File.WriteAllText(Dosya, new JavaScriptSerializer().Serialize(this)); }
+            try { Directory.CreateDirectory(Kayit.Klasor); Kayit.Yerine(Dosya, new JavaScriptSerializer().Serialize(this)); }
             catch (Exception e) { Kayit.Hata("ayar", e); }
         }
     }

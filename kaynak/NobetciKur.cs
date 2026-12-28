@@ -124,20 +124,17 @@ namespace Wymcmd
             double dk = NobetciKur.SureAl();
             foreach (var t in ayar.Takipler) t.IzlenenDk = Math.Min((DateTime.Now - t.Zaman).TotalMinutes, t.IzlenenDk + dk);
             if (dk > 0 && ayar.Takipler.Count > 0) ayar.Yaz();
-            if (gelen.Count == 0) { if (File.Exists(alinan)) try { File.Delete(alinan); } catch (IOException) { } return; }
-
-            // aynı pencerenin açılış ve kapanış satırı varsa sonuncusu geçerli
-            var tekler = gelen.GroupBy(o => o.Zaman.Ticks + o.Komut).Select(g => g.Last())
-                .Where(o => !olaylar.Any(x => x.Komut == o.Komut && Math.Abs((x.Zaman - o.Zaman).TotalMilliseconds) < 50)).ToList();
+            var tekler = Kayit.Birlestir(gelen, olaylar);
             foreach (var o in tekler) { o.Yazildi = false; Kayit.Yaz(o); }
             olaylar.AddRange(tekler);
             olaylar.Sort((a, b) => a.Zaman.CompareTo(b.Zaman));
-            try { File.Delete(alinan); } catch (IOException e) { Kayit.Hata("nöbetçi kaydı", e); }
+            // hepsi diske yazılmadan nöbetçinin kopyası silinmez
+            if (File.Exists(alinan) && olaylar.All(o => o.Yazildi || !o.Nobetci) && (gelen.Count > 0 || new FileInfo(alinan).Length == 0)) try { File.Delete(alinan); } catch (IOException e) { Kayit.Hata("nöbetçi kaydı", e); }
             if (tekler.Count == 0) return;
             Yenile();
             int yeni = tekler.Count(o => !ayar.Susturulan.Contains(o.Anahtar));
             if (haberVer && ayar.Bildirim && yeni > 0)
-                bildirim.Haber("Kapalıyken " + yeni + " siyah pencere geldi", "Nöbetçi kaydetti, listede görebilirsin.");
+                bildirim.Haber(T("Kapalıyken {0} siyah pencere geldi", yeni), T("Nöbetçi kaydetti, listede görebilirsin."));
         }
 
         void NobetciAyarla(bool ac)
@@ -150,7 +147,7 @@ namespace Wymcmd
                     AyarlariGoster();
                     if (denetimler != null) KontrolEt();
                     if (secili != null && secili.Denetleme == null) CozumYaz();
-                    if (!oldu) Sor(ac ? "Nöbetçi açılamadı" : "Nöbetçi kapatılamadı", "Ayrıntı kayıt klasöründeki hata.txt dosyasında. Virüs programı engellemiş olabilir.", "Tamam", null);
+                    if (!oldu) Sor(ac ? T("Nöbetçi açılamadı") : T("Nöbetçi kapatılamadı"), T("Ayrıntı kayıt klasöründeki hata.txt dosyasında. Virüs programı engellemiş olabilir."), T("Tamam"), null);
                 });
             }) { IsBackground = true };
             is1.Start();

@@ -1,0 +1,408 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace Wymcmd
+{
+    /// Çalıştır: .\test.ps1   (gerçek pencere ve görevle de denemek için: .\test.ps1 -Gercek)
+    static class Testler
+    {
+        static int gecen;
+        static readonly List<string> kalan = new List<string>();
+        static string kaynak, gecici;
+
+        [STAThread]
+        static int Main(string[] arg)
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            kaynak = arg[0];
+            gecici = Path.Combine(Path.GetTempPath(), "wymcmd-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(gecici);
+            Kayit.Klasor = Path.Combine(gecici, "kayitlar");
+            try
+            {
+                foreach (var m in typeof(Testler).GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).OrderBy(x => x.Name))
+                {
+                    bool gercek = m.Name.StartsWith("Gercek_");
+                    if (!gercek && !m.Name.StartsWith("Test_") || gercek && !arg.Contains("--gercek")) continue;
+                    // Türkçe ve İngilizce Windows ayarında aynı sonuç çıkmalı
+                    foreach (var dil in gercek ? new[] { "tr" } : new[] { "tr", "en" })
+                    {
+                        Dil.Sec(dil);
+                        try { m.Invoke(null, null); gecen++; }
+                        catch (Exception e) { kalan.Add(m.Name + " (" + dil + "): " + (e.InnerException ?? e).Message); }
+                    }
+                }
+            }
+            finally { try { Directory.Delete(gecici, true); } catch (IOException) { } }
+            foreach (var k in kalan) Console.WriteLine("KALDI  " + k);
+            Console.WriteLine(gecen + " geçti, " + kalan.Count + " kaldı");
+            return kalan.Count == 0 ? 0 : 1;
+        }
+
+        static void Esit(object beklenen, object olan) { if (!Equals(beklenen, olan)) throw new Exception("beklenen <" + beklenen + ">, olan <" + olan + ">"); }
+        static void Dogru(bool b, string ne) { if (!b) throw new Exception(ne); }
+
+        // ---- görevi doğru bulma ----
+
+        static Cozucu.GorevAdayi A(string yol, double fark, bool tam, bool program) { return new Cozucu.GorevAdayi { Yol = yol, Fark = fark, Tam = tam, Program = program }; }
+
+        static void Test_GorevSec_TekTamEslesmeKesin()
+        {
+            bool kesin;
+            Esit(@"\B", Cozucu.GorevSec(new List<Cozucu.GorevAdayi> { A(@"\A", 0.1, false, true), A(@"\B", 4, true, true) }, out kesin));
+            Esit(true, kesin);
+        }
+        static void Test_GorevSec_YalnizProgramAdiKesinDegil()
+        {
+            bool kesin;
+            Esit(@"\A", Cozucu.GorevSec(new List<Cozucu.GorevAdayi> { A(@"\A", 0, false, true) }, out kesin));
+            Esit(false, kesin);
+        }
+        static void Test_GorevSec_IkiEsGorevKesinDegil()
+        {
+            bool kesin;
+            Cozucu.GorevSec(new List<Cozucu.GorevAdayi> { A(@"\A", 0, true, true), A(@"\B", 2, true, true) }, out kesin);
+            Esit(false, kesin);
+        }
+        static void Test_GorevSec_IlgisizGorevSoylenmez()
+        {
+            bool kesin;
+            Esit("", Cozucu.GorevSec(new List<Cozucu.GorevAdayi> { A(@"\A", 0, false, false) }, out kesin));
+            Esit(false, kesin);
+        }
+        static void Test_KomutAyni()
+        {
+            Dogru(Cozucu.KomutAyni("\"C:\\Windows\\system32\\cmd.exe\" /c echo a", "cmd.exe", "/c echo a"), "kısa ad");
+            Dogru(Cozucu.KomutAyni("C:\\Windows\\SYSTEM32\\cmd.exe /c \"\"C:\\İş\\yedek.bat\" gece\"", "C:\\İş\\yedek.bat", "gece"), "toplu iş dosyası");
+            Dogru(Cozucu.KomutAyni("cmd.exe  /C  ECHO A", "%ComSpec%\\..\\cmd.exe", "x") == false, "başka parametre");
+            Dogru(!Cozucu.KomutAyni("cmd.exe /c echo b", "cmd.exe", "/c echo a"), "parametre farklı");
+            Dogru(!Cozucu.KomutAyni("cmd.exe /c echo a", "cmd.exe", ""), "görev parametresiz");
+            Dogru(!Cozucu.KomutAyni("C:\\x\\mycmd.exe", "cmd.exe", ""), "ad sonu tutuyor diye eşit sayılmaz");
+            Dogru(!Cozucu.KomutAyni("cmd.exe", "", ""), "boş kayıt");
+        }
+        static void Test_GunlukSec_NumaraVeSaat()
+        {
+            var t = new DateTime(2026, 12, 1, 10, 0, 0);
+            var l = new List<Gunluk.Baslama> { new Gunluk.Baslama { Gorev = @"\Eski", Pid = 7, Zaman = t.AddMinutes(-5) }, new Gunluk.Baslama { Gorev = @"\Dogru", Pid = 7, Zaman = t }, new Gunluk.Baslama { Gorev = @"\Baska", Pid = 8, Zaman = t } };
+            Esit(@"\Dogru", Gunluk.Sec(l, 7, t.AddSeconds(1)));
+            Esit(null, Gunluk.Sec(l, 7, t.AddMinutes(5)));
+            Esit(null, Gunluk.Sec(l, 9, t));
+        }
+
+        // ---- görevi penceresiz yapma ve geri alma ----
+
+        static void Test_SarSoy_GeriDoner()
+        {
+            foreach (var x in new[] { new[] { @"C:\Program Files\a b\x.exe", "/a \"b c\" --headless" }, new[] { @"C:\x.bat", "" }, new[] { @"C:\Windows\System32\cmd.exe", "/c echo \"a\"" } })
+            {
+                string yol = x[0], arg = x[1];
+                Gorev.Sar(ref yol, ref arg);
+                Dogru(Gorev.PenceresizMi(yol, arg), "sarılmadı");
+                Dogru(Gorev.Soy(ref yol, ref arg), "açılamadı");
+                Esit(x[0], yol); Esit(x[1], arg);
+            }
+        }
+        static void Test_Soy_BaskaGoreveDokunmaz()
+        {
+            foreach (var x in new[] { new[] { "cmd.exe", "/c conhost.exe --headless x" }, new[] { "conhost.exe", "--headless --width 80 cmd.exe" }, new[] { "conhost.exe", "cmd.exe" } })
+            {
+                string yol = x[0], arg = x[1];
+                Dogru(!Gorev.Soy(ref yol, ref arg), "açılmamalıydı: " + x[1]);
+                Esit(x[0], yol); Esit(x[1], arg);
+            }
+        }
+        /// Yönetici izniyle çalışan kopya, kullanıcının yazabildiği klasörden görev tanımı okumamalı.
+        static void Test_Yedek_GeriOkunmaz()
+        {
+            string s = File.ReadAllText(Path.Combine(kaynak, "Denetim.cs"));
+            Dogru(!s.Contains("XmlText") && !Regex.IsMatch(s, @"Read\w*\(Yedek"), "yedek dosyası geri okunuyor");
+        }
+        static void Test_YoneticiKopyasi_DosyayaYazmaz()
+        {
+            Kayit.Yazma = false;
+            try { Dogru(!Kayit.Satir("x"), "yazdı"); } finally { Kayit.Yazma = true; }
+        }
+
+        // ---- komut okuma ----
+
+        static void Test_IsAdi()
+        {
+            Esit(@"C:\Is Yeri\yedek.bat", Cozucu.IsAdi("C:\\Windows\\system32\\cmd.exe /c \"\"C:\\Is Yeri\\yedek.bat\" gece\""));
+            Esit(@"D:\a\b.ps1", Cozucu.IsAdi("powershell.exe -NoProfile -File D:\\a\\b.ps1 -x"));
+            Esit("cmd.exe", Cozucu.IsAdi("cmd.exe /c echo selam"));
+            Esit("", Cozucu.IsAdi(""));
+            Dogru(Cozucu.IsAdi("curl https://ornek.com -o a").StartsWith("curl"), "adres dosya sanıldı");
+        }
+        static void Test_AcikKomut()
+        {
+            Esit("/k echo a", Ana.AcikKomut(new Olay { Komut = "cmd.exe /c echo a" }));
+            Esit("/k \"C:\\x y\\z.exe -a\"", Ana.AcikKomut(new Olay { Komut = "C:\\x y\\z.exe -a" }));
+            Esit(null, Ana.AcikKomut(new Olay { Komut = "" }));
+        }
+        static string Sifrele(string s) { return Convert.ToBase64String(Encoding.Unicode.GetBytes(s)); }
+        static void Test_GizliKomutAcilir()
+        {
+            foreach (var p in new[] { "-e", "-ec", "-enc", "-EncodedCommand", "-ENCODEDCOMMAND" })
+                Esit("Write-Host merhaba", Denetim.Acilmis("powershell.exe -NoP " + p + " " + Sifrele("Write-Host merhaba")));
+            Esit("", Denetim.Acilmis("powershell -ExecutionPolicy Bypass -File C:\\aaaaaaaaaaaaaaaaaaaaaaaa.ps1"));
+            Esit(2, Denetim.Komut("powershell -enc " + Sifrele("Invoke-WebRequest http://x")).Count);
+        }
+        static void Test_IndirmeBuyukHarfle()
+        {
+            Esit(1, Denetim.Komut("POWERSHELL INVOKE-WEBREQUEST HTTP://X").Count); // Türkçe ayarda I ile i eşleşmiyordu
+            Esit(1, Denetim.Komut("powershell invoke-webrequest http://x").Count);
+            Esit(0, Denetim.Komut("cmd /c dir").Count);
+        }
+        static void Test_GeciciKlasor()
+        {
+            Dogru(Denetim.SupheliYer(@"C:\WINDOWS\TEMP\x.exe"), "Windows\\Temp");
+            Dogru(Denetim.SupheliYer(@"C:\Users\a\Downloads\x.exe"), "Downloads");
+            Dogru(!Denetim.SupheliYer(@"C:\Program Files\x.exe"), "Program Files");
+        }
+
+        // ---- imza ----
+
+        static void Test_Imza_WindowsDosyasi()
+        {
+            Dogru(Denetim.Imza(Path.Combine(Environment.SystemDirectory, "cmd.exe")).EndsWith("(geçerli)"), Denetim.Imza(Path.Combine(Environment.SystemDirectory, "cmd.exe")));
+        }
+        static void Test_Imza_ImzasizDosya()
+        {
+            Esit(Denetim.Yok, Denetim.Imza(System.Reflection.Assembly.GetExecutingAssembly().Location));
+            Esit("", Denetim.Imza(@"C:\yok\yok.exe"));
+        }
+
+        // ---- aynı açanı tanıma ----
+
+        static void Test_Anahtar_AyriGorevlerKarismaz()
+        {
+            Dogru(new Olay { Tur = "gorev", Baslik = "Update", GorevYol = @"\A\Update" }.Anahtar != new Olay { Tur = "gorev", Baslik = "Update", GorevYol = @"\B\Update" }.Anahtar, "aynı adlı görevler karıştı");
+        }
+        static void Test_Anahtar_KesinVeTahminKarismaz()
+        {
+            Dogru(new Olay { Tur = "gorev", GorevYol = @"\A" }.Anahtar != new Olay { Tur = "gorev", GorevTahmin = @"\A" }.Anahtar, "tahmin kesinle karıştı");
+        }
+        static void Test_Anahtar_MasaustuDosyayaGore()
+        {
+            var a = new Olay { Tur = "kullanici", Komut = "cmd /c \"C:\\a.bat\"" }; var b = new Olay { Tur = "kullanici", Komut = "cmd /c \"C:\\b.bat\"" };
+            Dogru(a.Anahtar != b.Anahtar, "farklı dosyalar karıştı");
+            Esit(a.Anahtar, new Olay { Tur = "kullanici", Komut = "cmd /c \"C:\\A.bat\" 5" }.Anahtar);
+        }
+        static void Test_Anahtar_SurumKlasoru()
+        {
+            Esit(new Olay { Tur = "program", Dosya = @"C:\d\app-1.0.9\D.exe" }.Anahtar, new Olay { Tur = "program", Dosya = @"C:\d\app-1.0.10\d.exe" }.Anahtar);
+        }
+        static void Test_AyarTasima()
+        {
+            var o = new Olay { Tur = "gorev", Baslik = "Yedek", GorevYol = @"\X\Yedek" };
+            var a = new Ayar();
+            a.Susturulan.Add("gorev|Yedek"); a.Susturulan.Add("gorev|Silinmis");
+            a.Takipler.Add(new Takip { Anahtar = "gorev|Yedek", Ne = "n", IzlenenDk = 5 });
+            a.Tasi(new List<Olay> { o });
+            Esit(1, a.Susturulan.Count); Esit(o.Anahtar, a.Susturulan[0]); Esit(o.Anahtar, a.Takipler[0].Anahtar); Esit(5.0, a.Takipler[0].IzlenenDk);
+            a.Tasi(new List<Olay>());
+            Esit(1, a.Susturulan.Count);
+        }
+
+        // ---- kayıt ----
+
+        static string Yer() { string y = Path.Combine(gecici, Guid.NewGuid().ToString("N")); Directory.CreateDirectory(y); return y; }
+
+        static void Test_Kayit_YazOku()
+        {
+            Kayit.Klasor = Yer();
+            var o = new Olay { Tur = "gorev", Baslik = "Ş", Komut = "a\nb \"c\"", Zaman = DateTime.Now, Pid = 5, CikisKodu = 3, Sure = 1.5 };
+            Dogru(Kayit.Yaz(o) && o.Yazildi, "yazılamadı");
+            var l = Kayit.Oku();
+            Esit(1, l.Count); Esit("a\nb \"c\"", l[0].Komut); Esit(3, l[0].CikisKodu); Esit(1.5, l[0].Sure);
+            Dogru(Math.Abs((l[0].Zaman - o.Zaman).TotalMilliseconds) < 2, "saat kaydı");
+        }
+        static void Test_Kayit_YazilamazsaBekler()
+        {
+            string d = Path.Combine(Yer(), "dosya"); File.WriteAllText(d, "x");
+            Kayit.Klasor = Path.Combine(d, "olmaz"); // klasör yerine dosya var: yazılamaz
+            var o = new Olay { Komut = "a", Zaman = DateTime.Now };
+            Dogru(!Kayit.Yaz(o) && !o.Yazildi && Kayit.Sorun, "yazılmış sayıldı");
+            Kayit.Klasor = Yer();
+            Dogru(Kayit.Yaz(o) && !Kayit.Sorun, "sonra da yazılamadı");
+            Esit(1, Kayit.Oku().Count);
+        }
+        static void Test_Kayit_YedekYer()
+        {
+            string y = Yer(), engel = Path.Combine(y, "engel"), yedek = Path.Combine(y, "yedek"); File.WriteAllText(engel, "x");
+            Esit(yedek, Kayit.YerSec(Path.Combine(engel, "k"), yedek));
+            Esit(Path.Combine(y, "k"), Kayit.YerSec(Path.Combine(y, "k"), yedek));
+            Esit(0, Directory.GetFiles(Path.Combine(y, "k")).Length);
+        }
+        static void Test_Kayit_BozukSatirGerisiniBozmaz()
+        {
+            Esit(2, Kayit.Coz(new[] { Kayit.Metin(new Olay { Komut = "a" }), "{\"Komut\":\"yar", "", Kayit.Metin(new Olay { Komut = "b" }) }).Count);
+        }
+        static void Test_Kayit_KirpEnYenileriBirakir()
+        {
+            Kayit.Klasor = Yer();
+            File.WriteAllLines(Path.Combine(Kayit.Klasor, "pencereler.jsonl"), Enumerable.Range(0, 2100).Select(i => Kayit.Metin(new Olay { Komut = "k" + i })));
+            var l = Kayit.Oku();
+            Esit(2000, l.Count); Esit("k100", l[0].Komut); Esit(2000, Kayit.Oku().Count);
+            Esit(1, Directory.GetFiles(Kayit.Klasor).Length);
+        }
+        static void Test_Nobetci_AcilisKapanisBirlesir()
+        {
+            var t = DateTime.Now;
+            var gelen = new List<Olay> { new Olay { Pid = 1, Zaman = t, Komut = "a" }, new Olay { Pid = 2, Zaman = t, Komut = "a" }, new Olay { Pid = 1, Zaman = t, Komut = "a", CikisKodu = 3 } };
+            var l = Kayit.Birlestir(gelen, new List<Olay>());
+            Esit(2, l.Count); Esit(3, l[0].CikisKodu); // aynı anda açılan iki pencere ayrı kalır
+            Esit(1, Kayit.Birlestir(gelen, new List<Olay> { l[0] }).Count);
+        }
+        static void Test_Nobetci_AlinanSilinmezse_YenidenOkunur()
+        {
+            string y = Yer(); File.WriteAllText(Path.Combine(y, "pencereler.jsonl"), Kayit.Metin(new Olay { Komut = "a" }) + "\n");
+            Esit(1, Kayit.NobetcidenAl(y).Count); Esit(1, Kayit.NobetcidenAl(y).Count);
+            Dogru(File.Exists(Path.Combine(y, "alinan.jsonl")), "kayıt yazılmadan silindi");
+        }
+
+        // ---- dışa aktarma, düzen, dil ----
+
+        static void Test_Csv()
+        {
+            string s = Disa.Csv(new[] { new Olay { Tur = "program", Baslik = "=1+1", Komut = "a,\"b\"", Zaman = new DateTime(2026, 1, 2, 3, 4, 5), Sure = 1.5 } });
+            Dogru(s.Contains("2026-01-02 03:04:05,program,\"'=1+1\",\"a,\"\"b\"\"\",1.5,"), s);
+            Dogru(!Disa.Uygun("a.xml"), "xml");
+        }
+        static void Test_Duzen()
+        {
+            var t = new DateTime(2026, 1, 1);
+            Esit(30.0, Yazim.DuzenDk(Enumerable.Range(0, 6).Select(i => new Olay { Zaman = t.AddMinutes(30 * i) })));
+            Esit(0.0, Yazim.DuzenDk(new[] { 0, 5, 90, 100, 400 }.Select(i => new Olay { Zaman = t.AddMinutes(i) })));
+        }
+        static void Test_Takip()
+        {
+            Dogru(!new Takip { Duzen = 30, IzlenenDk = 80 }.Yetti && new Takip { Duzen = 30, IzlenenDk = 90 }.Yetti, "düzenli");
+            Dogru(!new Takip { IzlenenDk = 1000 }.Yetti, "düzensiz");
+        }
+
+        static readonly Regex TurkceHarf = new Regex("[ğüşıöçİĞÜŞÖÇ]");
+
+        static void Test_Dil_HerMetninIngilizcesiVar()
+        {
+            var eksik = new List<string>();
+            Action<string> bak = s => { s = Regex.Unescape(s); if (!Sozluk.En.ContainsKey(s)) eksik.Add(s); };
+            foreach (var f in Directory.GetFiles(kaynak, "*.cs"))
+                foreach (Match m in Regex.Matches(File.ReadAllText(f), "\\bT\\((?:Gruplu \\? )?\"((?:[^\"\\\\]|\\\\.)*)\"(?: : \"((?:[^\"\\\\]|\\\\.)*)\")?"))
+                { bak(m.Groups[1].Value); if (m.Groups[2].Success) bak(m.Groups[2].Value); }
+            foreach (var f in new[] { "Ana.xaml", "Bildirim.xaml" })
+                foreach (Match m in Dil.YaziDeseni.Matches(File.ReadAllText(Path.Combine(kaynak, f)))) if (TurkceHarf.IsMatch(m.Groups[2].Value)) bak(m.Groups[2].Value);
+            foreach (var s in Denetim.Komut("powershell -enc " + Sifrele(@"curl https://x -o C:\Users\Public\a"))) bak(s);
+            Esit("", string.Join(" | ", eksik));
+        }
+        static void Test_Dil_IngilizcedeTurkceKalmaz()
+        {
+            foreach (var p in Sozluk.En)
+            {
+                if (p.Key == "Türkçe") continue;
+                Dogru(!TurkceHarf.IsMatch(p.Value), p.Value);
+                Esit(string.Join("", Regex.Matches(p.Key, @"\{\d\}").Cast<Match>().Select(m => m.Value).OrderBy(x => x)), string.Join("", Regex.Matches(p.Value, @"\{\d\}").Cast<Match>().Select(m => m.Value).OrderBy(x => x)));
+            }
+        }
+        /// Türkçe harf taşıyan düz metin T(...) dışında kalmamalı.
+        static void Test_Dil_SarilmamisMetinYok()
+        {
+            foreach (var f in new[] { "Ana.cs", "Cozum.cs", "NobetciKur.cs", "Kontrol.cs" })
+                foreach (var s in File.ReadAllLines(Path.Combine(kaynak, f)))
+                {
+                    if (Regex.IsMatch(s, @"^\s*//|Kayit\.Hata|TakipBaslat\(|GorevUygula\(|o\.Baslik ==|StartsWith|s == """)) continue;
+                    foreach (Match m in Regex.Matches(Regex.Replace(s, @"; //.*$", ""), "\"(?:[^\"\\\\]|\\\\.)*\""))
+                        if (TurkceHarf.IsMatch(m.Value) && !Regex.IsMatch(s.Substring(0, m.Index), "T\\((Gruplu \\? |[^()]*\" : )?$") && !Regex.IsMatch(m.Value, "geçerli")) throw new Exception(f + ": " + m.Value);
+                }
+        }
+        static void Test_Dil_Tekil()
+        {
+            Esit(Dil.Tr ? "1 kez" : "1 time", Dil.T("{0} kez", 1));
+            Esit(Dil.Tr ? "11 kez" : "11 times", Dil.T("{0} kez", 11));
+            Esit(Dil.Tr ? "0.1 saat" : "0.1 hours", Dil.T("{0} saat", "0.1"));
+        }
+        static void Test_Ekranlar_Acilir()
+        {
+            foreach (var f in new[] { "Stil.xaml", "Ana.xaml", "Bildirim.xaml" }) System.Xml.Linq.XDocument.Parse(Dil.Ekran(File.ReadAllText(Path.Combine(kaynak, f))));
+        }
+
+        // ---- gerçek pencere ve görev (yalnız --gercek) ----
+
+        static List<Olay> Izle(int adim, int beklenen, Action a)
+        {
+            Izleyici.Aralik = adim;
+            var l = new List<Olay>(); var kapanan = 0;
+            var z = new Izleyici();
+            z.Acildi += o => { Cozucu.Coz(o); lock (l) l.Add(o); };
+            z.Kapandi += o => Interlocked.Increment(ref kapanan);
+            z.Baslat();
+            Thread.Sleep(500);
+            try
+            {
+                a();
+                for (int i = 0; i < 100 && (l.Count < beklenen || kapanan < beklenen); i++) Thread.Sleep(100);
+                Thread.Sleep(500);
+            }
+            finally { z.Durdur(); }
+            return l;
+        }
+        static void Gercek_HizliPencereler()
+        {
+            foreach (int adim in new[] { 20, 50 })
+            {
+                var l = Izle(adim, 20, () => { for (int i = 0; i < 20; i++) { Process.Start(new ProcessStartInfo("cmd.exe", "/c exit " + (i + 10)) { UseShellExecute = true }).Dispose(); Thread.Sleep(120); } });
+                Console.WriteLine("  hızlı pencere, " + adim + " ms: " + l.Count + "/20, adı bilinmeyen " + l.Count(o => o.Surec.Ad == "?") + ", koduyla " + l.Count(o => o.CikisKodu >= 10));
+                Esit(20, l.Count);
+            }
+        }
+        static dynamic zamanlayici;
+        static void GorevKur(string ad, string yol, string arg)
+        {
+            dynamic g = zamanlayici.NewTask(0), e = g.Actions.Create(0);
+            e.Path = yol; e.Arguments = arg;
+            zamanlayici.GetFolder("\\").RegisterTaskDefinition(ad, g, 6, null, null, 3);
+        }
+        static void Gercek_EsGorevlerKarismaz()
+        {
+            zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")); zamanlayici.Connect();
+            string[] ad = { "WymTestA", "WymTestB" };
+            try
+            {
+                foreach (var a in ad) GorevKur(a, "cmd.exe", "/c ping -n 3 127.0.0.1 >nul"); // komutları birebir aynı
+                Thread.Sleep(300);
+                foreach (var a in ad)
+                {
+                    zamanlayici.GetFolder("\\").GetTask("\\" + a).Run(null);
+                    int pid = 0;
+                    for (int i = 0; i < 40 && pid == 0; i++) { Thread.Sleep(50); foreach (dynamic r in zamanlayici.GetRunningTasks(1)) if ((string)r.Path == "\\" + a) pid = (int)r.EnginePID; }
+                    Dogru(pid != 0, "görev başlamadı");
+                    var svc = new Surec { Pid = Process.GetProcessesByName("svchost").Length > 0 ? SchedulePid() : 0, Ad = "svchost.exe" };
+                    var o = new Olay { Surec = new Surec { Pid = pid, Ad = "cmd.exe", Komut = "cmd.exe /c ping -n 3 127.0.0.1 >nul", Basla = DateTime.Now, Ust = svc } };
+                    Cozucu.Coz(o);
+                    Esit("\\" + a, o.GorevYol); Esit("numara", o.Kanit);
+                }
+                Gorev.Yap("gizle", "\\WymTestA");
+                Dogru(Gorev.Hal("\\WymTestA").Penceresiz, "penceresiz olmadı");
+                foreach (var f in Directory.GetFiles(Path.Combine(Kayit.Klasor, "yedek"))) File.WriteAllText(f, "bozuldu"); // yedek değiştirilse de sonuç etkilenmez
+                Gorev.Yap("goster", "\\WymTestA");
+                dynamic e = zamanlayici.GetFolder("\\").GetTask("\\WymTestA").Definition.Actions.Item(1);
+                Esit("/c ping -n 3 127.0.0.1 >nul", (string)e.Arguments);
+                Dogru(((string)e.Path).EndsWith("cmd.exe", StringComparison.OrdinalIgnoreCase), (string)e.Path);
+            }
+            finally { foreach (var a in ad) try { zamanlayici.GetFolder("\\").DeleteTask(a, 0); } catch (FileNotFoundException) { } }
+        }
+        static int SchedulePid()
+        {
+            using (var a = new System.Management.ManagementObjectSearcher("SELECT ProcessId FROM Win32_Service WHERE Name='Schedule'"))
+                foreach (System.Management.ManagementObject m in a.Get()) return (int)(uint)m["ProcessId"];
+            return 0;
+        }
+    }
+}

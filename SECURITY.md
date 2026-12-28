@@ -9,9 +9,15 @@ Only when you press the button for it:
 
 - a scheduled task: run it without a window, disable it, or put it back as it was
 - a startup entry of your own account: turn it off or on
-- its own startup entries: "Windows ile başlat" and the recorder ("Kapalıyken de kaydet")
+- its own startup entries: "Start with Windows" and the recorder ("Record while closed too")
+- the Windows task history: turn it on
 
 It runs without administrator rights. If a task belongs to the system, Windows asks for approval for that one change.
+The elevated copy takes only the name of the task and what to do with it, reads and writes no files, and exits.
+
+wymcmd runs from a folder you can write to. A program already running under your account could replace it before you
+approve the prompt; to rule that out, keep `wymcmd.exe` in a folder only administrators can write, such as Program Files.
+Records then go to `%LOCALAPPDATA%\wymcmd2\ana-kayitlar`.
 
 ## What stays on the computer
 

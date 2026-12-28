@@ -19,6 +19,10 @@ jobs:
         shell: pwsh
         run: ./derle.ps1
 
+      - name: Test
+        shell: pwsh
+        run: ./test.ps1
+
       - name: Package
         shell: pwsh
         run: |
