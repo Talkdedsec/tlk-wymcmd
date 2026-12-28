@@ -437,6 +437,20 @@ namespace Wymcmd
             { "Doğrulanamadı", "Could not be verified" },
             { "Deneme penceresi", "Test window" },
             { "Windows yönetim altyapısı", "Windows Management Instrumentation" },
+            { "Windows'a çalıştırtılan: {0}", "Run through Windows: {0}" },
+            { "Masaüstünden ya da Windows açılırken başlamış, ekranda görünmeyen bir betik komut çalıştırıyor: {0}. Bu betiği sen koymadıysan bakmaya değer.", "A script with no window of its own is running commands: {0}. It was started from the desktop or when Windows started. If you did not put it there, it is worth a look." },
+            { "Bir program ya da kalıcı bir kayıt bu komutu Windows'a çalıştırtmış. Asıl isteyen görünmüyor.", "A program or a permanent entry asked Windows to run this command. Who asked is not visible." },
+            { "Aynı anda birden çok pencere açıldı, bu pencerenin sahibi tahmin edildi.", "Several windows opened at once, so the owner of this one is a guess." },
+            { "Pencere buradan gizlenemiyor", "The window cannot be hidden from here" },
+            { "Pencereyi görev değil, çalıştırdığı betik ya da program açıyor. Görevi kapatabilir ya da betiği düzeltebilirsin.", "The window is opened by the script or program the task runs, not by the task itself. You can turn the task off or fix the script." },
+            { "Betiğe bak", "Look at the script" },
+            { "Pencereyi açan dosya bu: {0}. Tanımıyorsan silmeden önce virüs taraması yap.", "This file opens the window: {0}. If you do not know it, run a virus scan before you delete it." },
+            { "Klasörünü aç", "Open its folder" },
+            { "Kalıcı kayıtlara bak", "Look at the permanent entries" },
+            { "Windows'a yerleştirilmiş komutları listeler, hiçbir şeyi değiştirmez. Yönetici onayı ister. Liste boşsa komutu açık olan bir program istemiştir.", "Lists commands placed in Windows and changes nothing. Needs administrator approval. If the list is empty, a running program asked for the command." },
+            { "Listeyi aç", "Open the list" },
+            { "Tanımadığın bir komutsa Windows Güvenliği ile hızlı tarama yap.", "If you do not know the command, run a quick scan with Windows Security." },
+            { "Bu komutu Windows'a yerleştirilmiş kalıcı bir kayıt (WMI aboneliği) çalıştırıyor. Kurum bilgisayarlarında olağandır, evde zararlı yazılımlar da kullanır.", "A permanent entry placed in Windows (a WMI subscription) runs this command. This is normal on company computers; at home, malware uses it too." },
         };
     }
 }

@@ -87,6 +87,69 @@ namespace Wymcmd
             Dogru(!Cozucu.KomutAyni("C:\\x\\mycmd.exe", "cmd.exe", ""), "ad sonu tutuyor diye eşit sayılmaz");
             Dogru(!Cozucu.KomutAyni("cmd.exe", "", ""), "boş kayıt");
         }
+        static void Test_KomutTam_HarfiHarfine()
+        {
+            string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            Dogru(Cozucu.KomutTam("\"" + cmd + "\" /c echo a", "%SystemRoot%\\system32\\cmd.exe", "/c echo a"), "kısa yazım");
+            Dogru(Cozucu.KomutTam("cmd.exe /c \"\"C:\\İş Yeri\\yedek.bat\" gece\"", "C:\\İş Yeri\\yedek.bat", "gece"), "toplu iş dosyası");
+            Dogru(Cozucu.KomutTam("cmd.exe /c \"C:\\İş\\yedek.bat\"", "\"C:\\İş\\yedek.bat\"", ""), "parametresiz toplu iş");
+            Dogru(!Cozucu.KomutTam("cmd.exe /c echo a", "cmd.exe", "/c \"echo a\""), "tırnak farkı");
+            Dogru(!Cozucu.KomutTam("cmd.exe /c echo a", "cmd.exe", "/c echo A"), "büyük harf farkı");
+            Dogru(!Cozucu.KomutTam("cmd.exe /c x.exe -a", "x.exe", "-a"), "başka programın içindeki komut");
+            Dogru(!Cozucu.KomutTam("cmd.exe /c echo a", "cmd.exe", "echo a"), "son ek");
+            Dogru(!Cozucu.KomutTam("C:\\a\\x.exe -a", "C:\\b\\x.exe", "-a"), "başka klasör");
+        }
+
+        // ---- açanı bulma ----
+
+        static List<KeyValuePair<string, string>> L(params string[] x) { var l = new List<KeyValuePair<string, string>>(); for (int i = 0; i < x.Length; i += 2) l.Add(new KeyValuePair<string, string>(x[i], x[i + 1])); return l; }
+        /// Üstten alta zincir kurup çözer: "ad", "komut", ... Hizmet, başlangıç ve WMI bilgisi örnektir.
+        static Olay Zincir(List<KeyValuePair<string, string>> hizmet, List<KeyValuePair<string, string>> abone, List<Olay> baslangic, params string[] x)
+        {
+            var h = Cozucu.Hizmetler; var b = Cozucu.Baslangic; var a = Cozucu.Abonelikler;
+            Cozucu.Hizmetler = p => p == 102 ? new List<KeyValuePair<string, string>>(hizmet) : L(); Cozucu.Baslangic = () => baslangic; Cozucu.Abonelikler = () => abone;
+            try
+            {
+                Surec s = null;
+                for (int i = 0; i < x.Length; i += 2) s = new Surec { Pid = 101 + i / 2, Ad = x[i], Komut = x[i + 1], Ust = s, Basla = DateTime.Now };
+                var o = new Olay { Surec = s };
+                Cozucu.Coz(o);
+                return o;
+            }
+            finally { Cozucu.Hizmetler = h; Cozucu.Baslangic = b; Cozucu.Abonelikler = a; }
+        }
+        static void Test_Coz_BaslangictakiBetik()
+        {
+            var b = new List<Olay> { new Olay { Tur = "baslangic", Baslik = "Betik", BaslangicYer = "HKCU\\Run", Dosya = "C:\\Windows\\System32\\wscript.exe", Komut = "wscript.exe C:\\x\\a.vbs" } };
+            var o = Zincir(L(), L(), b, "explorer.exe", "explorer.exe", "wscript.exe", "\"C:\\Windows\\System32\\wscript.exe\" C:\\x\\a.vbs", "cmd.exe", "cmd.exe /c dir");
+            Esit("baslangic", o.Tur); Esit("Betik", o.Baslik);
+        }
+        static void Test_Coz_MasaustundenBetik()
+        {
+            var o = Zincir(L(), L(), new List<Olay>(), "explorer.exe", "explorer.exe", "wscript.exe", "wscript.exe C:\\x\\a.vbs", "cmd.exe", "cmd.exe /c dir");
+            Esit("kullanici", o.Tur); Esit("wscript.exe C:\\x\\a.vbs", o.Betik);
+            Dogru(Yazim.Baslik(o).Contains("a.vbs"), Yazim.Baslik(o));
+            Esit("", Zincir(L(), L(), new List<Olay>(), "explorer.exe", "", "cmd.exe", "cmd.exe /c C:\\x\\a.bat").Betik);
+        }
+        static void Test_Coz_Wmi()
+        {
+            var o = Zincir(L(), L("Kalici", "cmd.exe /c dir"), null, "svchost.exe", "", "WmiPrvSE.exe", "", "cmd.exe", "cmd.exe /c dir");
+            Esit("wmi", o.Tur); Esit("Kalici", o.Baslik); Esit(1, o.Uyari.Count);
+            o = Zincir(L(), L(), null, "svchost.exe", "", "WmiPrvSE.exe", "", "cmd.exe", "cmd.exe /c C:\\x\\b.bat");
+            Esit("wmi", o.Tur); Dogru(Yazim.Baslik(o).Contains("b.bat"), Yazim.Baslik(o)); Esit(0, o.Uyari.Count);
+        }
+        static void Test_Coz_KendiHizmeti()
+        {
+            var o = Zincir(L("Yazici", "Yazıcı Yardımcısı"), L(), null, "services.exe", "", "yazici.exe", "C:\\p\\yazici.exe", "cmd.exe", "cmd.exe /c dir");
+            Esit("hizmet", o.Tur); Esit("Yazici", o.HizmetAd);
+            Esit("program", Zincir(L(), L(), null, "winlogon.exe", "", "yazici.exe", "C:\\p\\yazici.exe", "cmd.exe", "cmd.exe /c dir").Tur);
+        }
+        static void Test_Coz_OrtakHizmet()
+        {
+            var o = Zincir(L("B", "İkinci", "A", "Birinci"), L(), null, "services.exe", "", "svchost.exe", "", "cmd.exe", "cmd.exe /c dir");
+            Esit("hizmet", o.Tur); Esit("Birinci, İkinci", o.Baslik); Esit("A,B", o.HizmetAd);
+        }
+
         static void Test_GunlukSec_NumaraVeSaat()
         {
             var t = new DateTime(2026, 12, 1, 10, 0, 0);
@@ -145,6 +208,8 @@ namespace Wymcmd
             Esit("/k echo a", Ana.AcikKomut(new Olay { Komut = "cmd.exe /c echo a" }));
             Esit("/k \"C:\\x y\\z.exe -a\"", Ana.AcikKomut(new Olay { Komut = "C:\\x y\\z.exe -a" }));
             Esit(null, Ana.AcikKomut(new Olay { Komut = "" }));
+            Esit(null, Ana.AcikKomut(new Olay { Komut = "x.exe a & b" }));
+            Esit(null, Ana.AcikKomut(new Olay { Komut = "cmd /c " + new string('a', 2000) }));
         }
         static string Sifrele(string s) { return Convert.ToBase64String(Encoding.Unicode.GetBytes(s)); }
         static void Test_GizliKomutAcilir()
@@ -355,10 +420,13 @@ namespace Wymcmd
         }
         static void Gercek_HizliPencereler()
         {
-            foreach (int adim in new[] { 20, 50 })
+            // son tur: hafif listeyi vermeyen eski Windows'un yolu
+            foreach (int adim in new[] { 20, 50, 100 })
             {
+                Izleyici.TamListe = adim == 100;
                 var l = Izle(adim, 20, () => { for (int i = 0; i < 20; i++) { Process.Start(new ProcessStartInfo("cmd.exe", "/c exit " + (i + 10)) { UseShellExecute = true }).Dispose(); Thread.Sleep(120); } });
                 Console.WriteLine("  hızlı pencere, " + adim + " ms: " + l.Count + "/20, adı bilinmeyen " + l.Count(o => o.Surec.Ad == "?") + ", koduyla " + l.Count(o => o.CikisKodu >= 10));
+                Izleyici.TamListe = false;
                 Esit(20, l.Count);
             }
         }
@@ -394,7 +462,8 @@ namespace Wymcmd
                 Gorev.Yap("goster", "\\WymTestA");
                 dynamic e = zamanlayici.GetFolder("\\").GetTask("\\WymTestA").Definition.Actions.Item(1);
                 Esit("/c ping -n 3 127.0.0.1 >nul", (string)e.Arguments);
-                Dogru(((string)e.Path).EndsWith("cmd.exe", StringComparison.OrdinalIgnoreCase), (string)e.Path);
+                Esit("cmd.exe", (string)e.Path);
+                Dogru(string.IsNullOrEmpty((string)zamanlayici.GetFolder("\\").GetTask("\\WymTestA").Definition.Data), "iz kaldı");
             }
             finally { foreach (var a in ad) try { zamanlayici.GetFolder("\\").DeleteTask(a, 0); } catch (FileNotFoundException) { } }
         }

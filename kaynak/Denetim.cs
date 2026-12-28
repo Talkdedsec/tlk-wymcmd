@@ -241,6 +241,8 @@ namespace Wymcmd
 
         static string Yedek(string yol) { return Path.Combine(Kayit.Klasor, "yedek", yol.Trim('\\').Replace('\\', '~') + ".xml"); }
 
+        const string Isaret = "wymcmd";
+
         public static void Yap(string is1, string yol) { lock (Kilit) Degistir(is1, yol); }
 
         static void Degistir(string is1, string yol)
@@ -251,25 +253,48 @@ namespace Wymcmd
             if (is1 == "gizle")
             {
                 Yedekle(yol, (string)g.Xml);
+                string asillar = "";
+                int i = 0;
                 foreach (dynamic e in d.Actions)
                 {
+                    i++;
                     if ((int)e.Type != 0 || PenceresizMi((string)e.Path, (string)e.Arguments)) continue;
                     string asil = Adaylar.Coz((string)e.Path ?? ""), arg = (string)e.Arguments ?? "";
                     if (!Adaylar.KonsolMu(asil)) continue;
+                    if (asil != (string)e.Path) asillar += "\n" + i + "|" + (string)e.Path;
                     Sar(ref asil, ref arg);
                     e.Path = asil;
                     e.Arguments = arg;
                 }
+                // "%SystemRoot%\\x.exe" gibi kısa yazım geri alınca aynen dönsün diye görevin kendi içinde saklanır
+                if (asillar != "" && string.IsNullOrEmpty((string)d.Data)) d.Data = Isaret + asillar;
             }
             else
+            {
+                string veri = (string)d.Data ?? "";
+                var asil = new Dictionary<int, string>();
+                if (veri.StartsWith(Isaret))
+                {
+                    foreach (var x in veri.Split('\n'))
+                    {
+                        int no, b = x.IndexOf('|');
+                        if (b > 0 && int.TryParse(x.Substring(0, b), out no)) asil[no] = x.Substring(b + 1).TrimEnd('\r');
+                    }
+                    d.Data = "";
+                }
+                int i = 0;
                 foreach (dynamic e in d.Actions)
                 {
+                    i++;
                     if ((int)e.Type != 0) continue;
                     string p = (string)e.Path ?? "", arg = (string)e.Arguments ?? "";
                     if (!Soy(ref p, ref arg)) continue;
-                    e.Path = p;
+                    string a;
+                    // saklanan yazım yalnız aynı dosyayı gösteriyorsa kullanılır
+                    e.Path = asil.TryGetValue(i, out a) && Izleyici.Es(Adaylar.Coz(a), p) ? a : p;
                     e.Arguments = arg;
                 }
+            }
             Klasor(yol).RegisterTaskDefinition(yol.Substring(yol.LastIndexOf('\\') + 1), d, 4, null, null, (int)d.Principal.LogonType);
         }
     }

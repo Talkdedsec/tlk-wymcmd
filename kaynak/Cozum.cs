@@ -97,10 +97,13 @@ namespace Wymcmd
                 case "gorev": neden = T("Bu bir zamanlanmış görev. Windows onu zamanı gelince kendiliğinden çalıştırıyor, işi bitince pencere kapanıyor."); break;
                 case "baslangic": neden = T("Windows açılırken kendiliğinden başlıyor, işi bitince pencere kapanıyor."); break;
                 case "hizmet": neden = T("Bir Windows hizmeti arka planda komut çalıştırıyor, iş bitince pencere kapanıyor."); break;
-                case "kullanici": neden = T("Masaüstünden, bir klasörden ya da Başlat'tan açılmış. İçindeki komut bitince pencere hemen kapanır, bu normaldir."); break;
+                case "kullanici": if (o.Betik != "") { neden = T("Masaüstünden ya da Windows açılırken başlamış, ekranda görünmeyen bir betik komut çalıştırıyor: {0}. Bu betiği sen koymadıysan bakmaya değer.", BetikAdi(o)); break; }
+                    neden = T("Masaüstünden, bir klasörden ya da Başlat'tan açılmış. İçindeki komut bitince pencere hemen kapanır, bu normaldir."); break;
+                case "wmi": neden = T("Bir program ya da kalıcı bir kayıt bu komutu Windows'a çalıştırtmış. Asıl isteyen görünmüyor."); break;
                 case "bilinmiyor": neden = T("Açan program, wymcmd göremeden kapanmış. Aşağıdakilerle sonraki gelişinde bulunabilir."); break;
                 default: neden = T("{0} arka planda bir komut çalıştırıyor, komut bitince pencere kapanıyor.", Yazim.Baslik(o)); break;
             }
+            if (o.SahipTahmin) neden += " " + T("Aynı anda birden çok pencere açıldı, bu pencerenin sahibi tahmin edildi.");
             if (o.Surec != null && o.Bitis == null && o.Sure == null)
                 Sonuc("\uE768", "Yazi", T("Şu an açık"), neden);
             else if (Sonuclar.Hata(o))
@@ -149,6 +152,7 @@ namespace Wymcmd
                     if (g.Penceresiz) l.Add(C(T("Penceresiz çalışıyor"), T("Görev işini yapıyor, siyah pencere göstermiyor. İstersen eski hâline dönebilirsin."), T("Eski hâline döndür"), () => GorevUygula(o, "goster", null)));
                     else if (g.Acik && g.Uygun) l.Add(C(T("Penceresiz çalıştır"), T("En iyi yol bu. Görev işini yapmaya devam eder, siyah pencere hiç görünmez."), T("Penceresiz yap"), () =>
                         Sor(T("Görev penceresiz çalışsın mı?"), T("{0} aynı işi görünmeden yapar. Buradan geri alabilirsin. Bundan sonra Görev Zamanlayıcı bu görevin hata kodunu göstermeyebilir. Görevi kuran program güncellenirse ayar eski hâline dönebilir.", o.Baslik), T("Penceresiz yap"), () => GorevUygula(o, "gizle", T("Görev penceresiz yapıldı")))));
+                    else if (g.Acik) l.Add(C(T("Pencere buradan gizlenemiyor"), T("Pencereyi görev değil, çalıştırdığı betik ya da program açıyor. Görevi kapatabilir ya da betiği düzeltebilirsin."), "", null));
                     if (g.Acik) l.Add(C(T("Görevi tamamen kapat"), o.GorevYol.StartsWith("\\Microsoft\\", StringComparison.OrdinalIgnoreCase) ? T("Windows'un kendi görevi, kapatmak son çare olsun.") : T("Bu işe hiç ihtiyacın yoksa. Bir programın güncelleme ya da yedekleme işi olabilir."), T("Görevi kapat"), () =>
                         Sor(T("Bu görev kapatılsın mı?"), T("{0} bundan sonra kendiliğinden çalışmaz. İstediğinde buradan yeniden açabilirsin.", o.Baslik), T("Görevi kapat"), () => GorevUygula(o, "kapat", T("Görev kapatıldı")))));
                     else l.Add(C(T("Görev kapalı"), T("Artık çalışmıyor. Bir şey eksik kalırsa yeniden aç."), T("Yeniden aç"), () => GorevUygula(o, "ac", null)));
@@ -166,8 +170,14 @@ namespace Wymcmd
                     break;
 
                 case "kullanici":
+                    if (o.Betik != "" && File.Exists(Cozucu.IsAdi(o.Betik))) l.Add(C(T("Betiğe bak"), T("Pencereyi açan dosya bu: {0}. Tanımıyorsan silmeden önce virüs taraması yap.", Cozucu.IsAdi(o.Betik)), T("Klasörünü aç"), () => Calistir("explorer.exe", "/select,\"" + Cozucu.IsAdi(o.Betik) + "\"")));
                     if (AcikKomut(o) != null && !supheli) l.Add(AcikTut(o, T("Hemen kapanıyorsa ne yazdığını gör")));
                     l.Add(C(T("Sen açmadıysan başlangıca bak"), T("Windows açılınca kendiliğinden başlayan programların arasında olabilir."), T("Başlangıç ayarları"), () => Calistir("ms-settings:startupapps", "")));
+                    break;
+
+                case "wmi":
+                    l.Add(C(T("Kalıcı kayıtlara bak"), T("Windows'a yerleştirilmiş komutları listeler, hiçbir şeyi değiştirmez. Yönetici onayı ister. Liste boşsa komutu açık olan bir program istemiştir."), T("Listeyi aç"), () => WmiListe()));
+                    if (!supheli) l.Add(C(T("Virüs taraması yap"), T("Tanımadığın bir komutsa Windows Güvenliği ile hızlı tarama yap."), T("Taramayı aç"), () => Calistir("windowsdefender://threat/", "")));
                     break;
 
                 case "bilinmiyor":
@@ -196,7 +206,7 @@ namespace Wymcmd
         Cozum AcikTut(Olay o, string baslik)
         {
             return C(baslik, T("Aynı komutu bir kez daha çalıştırır, bu kez pencere kapanmaz. Yazdıklarını ve hatayı okuyabilirsin."), T("Açık tutarak çalıştır"), () =>
-                Sor(T("Bu komut yeniden çalıştırılsın mı?"), Yazim.Kisalt(o.Komut, 400) + "\n\n" + T("Komut ne yapıyorsa bir kez daha yapar. Tanımıyorsan çalıştırma."), T("Çalıştır"), () =>
+                Sor(T("Bu komut yeniden çalıştırılsın mı?"), o.Komut + "\n\n" + T("Komut ne yapıyorsa bir kez daha yapar. Tanımıyorsan çalıştırma."), T("Çalıştır"), () =>
                 {
                     string hedef = Yazim.Hedef(o);
                     try
@@ -208,10 +218,25 @@ namespace Wymcmd
                 }));
         }
 
+        static string BetikAdi(Olay o) { string y = Cozucu.IsAdi(o.Betik); return y.Substring(y.LastIndexOf('\\') + 1); }
+
+        static void WmiListe()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                    "-NoProfile -NoExit -Command \"Get-CimInstance -Namespace root/subscription -ClassName __EventConsumer | Format-List Name, CommandLineTemplate, ExecutablePath, ScriptText\"") { UseShellExecute = true, Verb = "runas" });
+            }
+            catch (System.ComponentModel.Win32Exception) { } // onay verilmedi
+        }
+
         /// "cmd /c x" ise "/k x" (iş bitince kapanma), değilse komutun tamamı "/k" içinde. Çalıştırılamayacaksa null.
         public static string AcikKomut(Olay o)
         {
             var m = Regex.Match(o.Komut, "^\\s*(?:\"[^\"]*\\\\cmd\\.exe\"|\"?cmd(?:\\.exe)?\"?|[A-Za-z]:\\\\\\S*\\\\cmd\\.exe)(?=\\s|$)(.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+            if (o.Komut.Length > 1500) return null; // onay ekranında tamamı okunamaz
+            // cmd bu işaretleri kendine göre yorumlar, komut aynı komut olmaz
+            if (!m.Success && o.Komut.IndexOfAny("&|<>^%\r\n".ToCharArray()) >= 0) return null;
             if (!m.Success) return o.Komut.Trim() == "" ? null : "/k \"" + o.Komut.Trim() + "\"";
             string arg = m.Groups[1].Value;
             var c = new Regex("(^|\\s)/c(?=[\\s\"]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

@@ -91,7 +91,9 @@ namespace Wymcmd
                 if (!gorevler.TryGetValue(b.Gorev, out a) || !Adaylar.KonsolMu(Adaylar.Coz(b.Program))) continue;
                 l.Add(new Olay
                 {
-                    Tur = "gorev", Baslik = a.Baslik, GorevYol = a.GorevYol, Komut = a.Komut, Dosya = a.Dosya, Ne = Path.GetFileName(b.Program),
+                    Tur = "gorev", Baslik = a.Baslik, GorevYol = a.GorevYol,
+                    Komut = Izleyici.Es(Adaylar.Coz(b.Program), a.Dosya) ? a.Komut : b.Program, // görev sonradan değişmişse yalnız günlükte yazan bilinir
+                    Dosya = a.Dosya, Ne = Path.GetFileName(b.Program),
                     Zaman = b.Zaman, Pid = b.Pid, CikisKodu = b.Kod, Uyari = a.Uyari, Kanit = "gunluk", Gecmis = true
                 });
             }

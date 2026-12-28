@@ -158,6 +158,7 @@ namespace Wymcmd
                 case "kontrol": return "\uE9D9";
                 case "hizmet": return "\uE912";
                 case "kullanici": return "\uE77B";
+                case "wmi": return "\uE912";
                 case "bilinmiyor": return "\uE9CE";
                 default: return "\uE756";
             }
@@ -171,8 +172,9 @@ namespace Wymcmd
         /// Ekrandaki ad. Program, görev ve hizmet adları olduğu gibi kalır; bizim verdiğimiz adlar seçili dilde yazılır.
         public static string Baslik(Olay o)
         {
-            string ad = Cozucu.IsAdi(o.Komut);
+            string ad = Cozucu.IsAdi(o.Betik != "" ? o.Betik : o.Komut);
             ad = ad.Substring(ad.LastIndexOf('\\') + 1);
+            if (o.Tur == "wmi" && o.Baslik == "Windows yönetim altyapısı") return T("Windows'a çalıştırtılan: {0}", ad);
             if (o.Tur == "kullanici") return T("Masaüstünden açılan: {0}", ad);
             if (o.Tur == "bilinmiyor") return ad == "" || ad == "?" ? T("Çok hızlı kapanan pencere") : T("Bilinmiyor: {0}", ad);
             if (o.Tur == "gorev" && o.GorevYol == "" && o.Baslik.StartsWith("Adı okunamayan görev")) return T("Adı okunamayan görev: {0}", o.Ne);
@@ -211,6 +213,7 @@ namespace Wymcmd
                 case "baslangic": return T("Başlangıç programı");
                 case "hizmet": return T("Windows hizmeti");
                 case "kullanici": return T("Windows masaüstü");
+                case "wmi": return T("Windows yönetim altyapısı");
                 case "bilinmiyor": return T("Açan bulunamadı");
                 default: return T("Program");
             }
@@ -231,7 +234,7 @@ namespace Wymcmd
         /// Yalnız adı aratır; komutun kendisi (içinde özel bilgi olabilir) internete gitmez.
         public static string AramaSozu(Olay o)
         {
-            if (o.Tur == "kullanici" || o.Tur == "bilinmiyor") return null;
+            if (o.Tur == "kullanici" || o.Tur == "wmi" || o.Tur == "bilinmiyor") return null;
             string dosya = o.Tur == "program" && o.Dosya != "" ? Path.GetFileName(o.Dosya) : "";
             return T("{0} neden siyah pencere açıyor", (o.Baslik + (Izleyici.Es(dosya, o.Baslik) ? "" : " " + dosya)).Trim());
         }

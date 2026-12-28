@@ -16,6 +16,7 @@ A new program under the same name, written from scratch.
 - Putting a task back unwraps the task itself. No file from a user-writable folder is read with administrator rights.
 - A record that cannot be written waits in memory, the window says so, and it is written once there is room.
 - Looks back at the last 7 days of the Windows task history, exports to CSV and JSON, decodes `-EncodedCommand`.
+- Names the hidden script (wscript, pythonw and similar), the service or the WMI entry behind a window.
 - Automated tests run on every build.
 - Not carried over from v1: the full command line, history from the Security log and Sysmon, the black box, rules and a
   native ARM64 build.

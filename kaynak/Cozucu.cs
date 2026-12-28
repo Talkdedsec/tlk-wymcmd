@@ -25,7 +25,7 @@ namespace Wymcmd
         public string Dosya { get; set; }
         public List<string> Zincir { get; set; }
         public List<string> Icinde { get; set; }
-        /// gorev, hizmet, program, kullanici, bilinmiyor
+        /// gorev, hizmet, program, kullanici, wmi, bilinmiyor
         public string Tur { get; set; }
         public string Baslik { get; set; }
         public string GorevYol { get; set; }
@@ -36,6 +36,10 @@ namespace Wymcmd
         /// Hizmetin değişmeyen kısa adı
         public string HizmetAd { get; set; }
         public int Pid { get; set; }
+        /// Pencereyi açan, kendisi ekranda görünmeyen betiğin komutu (wscript, pythonw gibi)
+        public string Betik { get; set; }
+        /// Aynı anda birkaç pencere açıldı, hangisinin sahibi olduğu tahmin edildi
+        public bool SahipTahmin { get; set; }
         /// Yakalanmadı, Windows'un görev geçmişinden okundu
         public bool Gecmis { get; set; }
         public string Imza { get; set; }
@@ -49,7 +53,7 @@ namespace Wymcmd
         public List<string> Uyari { get; set; }
         [ScriptIgnore] public bool Yazildi;
 
-        public Olay() { Ne = Komut = Kim = Oneri = Dosya = Tur = Baslik = GorevYol = Imza = BaslangicYer = GorevTahmin = Kanit = HizmetAd = ""; SebepNo = -1; Uyari = new List<string>(); Zincir = new List<string>(); Icinde = new List<string>(); }
+        public Olay() { Ne = Komut = Kim = Oneri = Dosya = Tur = Baslik = GorevYol = Imza = BaslangicYer = GorevTahmin = Kanit = HizmetAd = Betik = ""; SebepNo = -1; Uyari = new List<string>(); Zincir = new List<string>(); Icinde = new List<string>(); }
         /// Aynı açanı tanımak için; ekrandaki addan ve dilden bağımsızdır.
         [ScriptIgnore] public string Anahtar { get { return Tur + "|" + Kimlik.ToLowerInvariant(); } }
 
@@ -64,7 +68,7 @@ namespace Wymcmd
                     case "baslangic": return BaslangicYer + "|" + Baslik;
                     // "app-1.2.3" gibi klasörler her güncellemede değişir
                     case "program": return Dosya != "" ? Regex.Replace(Dosya, @"\d+(\.\d+)+", "#") : Baslik;
-                    case "kullanici": case "bilinmiyor": return Cozucu.IsAdi(Komut);
+                    case "kullanici": case "wmi": case "bilinmiyor": return Cozucu.IsAdi(Betik != "" ? Betik : Komut);
                     default: return Baslik;
                 }
             }
@@ -78,6 +82,14 @@ namespace Wymcmd
         static readonly HashSet<string> Araci = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "cmd.exe", "powershell.exe", "pwsh.exe", "conhost.exe", "OpenConsole.exe", "wscript.exe", "cscript.exe",
           "sh.exe", "bash.exe", "node.exe", "python.exe", "pythonw.exe", "py.exe", "rundll32.exe", "mshta.exe", "git.exe", "env.exe" };
+
+        // Araçların ekranda hiç görünmeyenleri: açtıkları pencerenin sebebi içlerindeki betiktir.
+        static readonly HashSet<string> Gorunmez = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "wscript.exe", "mshta.exe", "pythonw.exe", "rundll32.exe" };
+
+        // Testler bilgisayarın kendi hizmetleri ve başlangıç kayıtları yerine örnek verebilsin
+        public static Func<int, List<KeyValuePair<string, string>>> Hizmetler = HizmetOku;
+        public static Func<List<Olay>> Baslangic = () => Adaylar.Baslangiclar(true);
+        public static Func<List<KeyValuePair<string, string>>> Abonelikler = AbonelikOku;
 
         /// Komutun asıl çalıştırdığı dosya: "cmd /c C:\\x\\yedek.bat" için yedek.bat'ın yolu.
         public static string IsAdi(string komut)
@@ -114,7 +126,12 @@ namespace Wymcmd
             }
 
             Surec cocuk = s, sebep = s.Ust;
-            while (sebep != null && Araci.Contains(sebep.Ad)) { cocuk = sebep; sebep = sebep.Ust; }
+            List<KeyValuePair<string, string>> kendi;
+            while (sebep != null && Araci.Contains(sebep.Ad))
+            {
+                if (Gorunmez.Contains(sebep.Ad)) o.Betik = sebep.Komut != "" ? sebep.Komut : sebep.Ad;
+                cocuk = sebep; sebep = sebep.Ust;
+            }
 
             if (sebep == null)
             {
@@ -133,7 +150,7 @@ namespace Wymcmd
                 o.Tur = "kullanici";
                 // Windows açıldıktan az sonra geldiyse ve başlangıç listesindeyse açan odur
                 var b = sebep.Basla != DateTime.MinValue && (cocuk.Basla - sebep.Basla).TotalMinutes < 5
-                    ? Adaylar.Baslangiclar().Find(x => x.Dosya != "" && (KomutAyni(cocuk.Komut, x.Dosya, x.Arguman) || KomutAyni(cocuk.Komut, x.Komut, ""))) : null;
+                    ? Baslangic().Find(x => x.Dosya != "" && (KomutAyni(cocuk.Komut, x.Dosya, x.Arguman) || KomutAyni(cocuk.Komut, x.Komut, ""))) : null;
                 if (b != null)
                 {
                     o.Tur = "baslangic";
@@ -152,6 +169,7 @@ namespace Wymcmd
                     string kanit, g = GorevBul(cocuk, out kanit);
                     o.Tur = "gorev";
                     o.Kanit = kanit;
+                    if (o.SahipTahmin) o.Kanit = kanit = ""; // pencerenin kendisi tahminse görev de tahmindir
                     if (kanit != "") o.GorevYol = g; else o.GorevTahmin = g;
                     o.Baslik = g == "" ? "Adı okunamayan görev: " + cocuk.Ad : g.Substring(g.LastIndexOf('\\') + 1);
                     o.Dosya = cocuk.Yol;
@@ -160,10 +178,17 @@ namespace Wymcmd
             }
             else if (Izleyici.Es(sebep.Ad, "services.exe"))
                 HizmetYaz(o, Hizmetler(cocuk.Pid), cocuk);
-            else if (Izleyici.Es(sebep.Ad, "WmiPrvSE.exe"))
+            else if (Izleyici.Es(sebep.Ad, "WmiPrvSE.exe") || Izleyici.Es(sebep.Ad, "scrcons.exe"))
             {
+                // Bir program ya da kalıcı bir kayıt işi Windows'a yaptırmış; isteyen, zincirde görünmez.
+                o.Tur = "wmi";
                 o.Baslik = "Windows yönetim altyapısı";
+                var a = Abonelikler().Find(x => x.Value != "" && KomutAyni(cocuk.Komut, x.Value, ""));
+                if (a.Key != null) o.Baslik = a.Key;
+                if (a.Key != null || Izleyici.Es(sebep.Ad, "scrcons.exe")) o.Uyari.Add("Bu komutu Windows'a yerleştirilmiş kalıcı bir kayıt (WMI aboneliği) çalıştırıyor. Kurum bilgisayarlarında olağandır, evde zararlı yazılımlar da kullanır.");
             }
+            else if (sebep.Ust != null && Izleyici.Es(sebep.Ust.Ad, "services.exe") && (kendi = Hizmetler(sebep.Pid)).Count > 0)
+                HizmetYaz(o, kendi, sebep);
             else
             {
                 o.Baslik = KisaAd(sebep);
@@ -181,8 +206,10 @@ namespace Wymcmd
         {
             o.Dosya = s.Yol;
             o.Tur = "hizmet";
-            o.Baslik = h.Count == 0 ? KisaAd(s) : h[0].Value;
-            o.HizmetAd = h.Count == 0 ? "" : h[0].Key;
+            // aynı program birden çok hizmeti barındırıyorsa hangisi olduğu bilinemez, hepsi yazılır
+            h.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+            o.Baslik = h.Count == 0 ? KisaAd(s) : string.Join(", ", h.ConvertAll(x => x.Value).GetRange(0, Math.Min(3, h.Count)).ToArray()) + (h.Count > 3 ? "…" : "");
+            o.HizmetAd = string.Join(",", h.ConvertAll(x => x.Key).ToArray());
         }
 
         static int Sira(Surec s, Surec aranan)
@@ -203,7 +230,23 @@ namespace Wymcmd
             return s.Ad;
         }
 
-        static List<KeyValuePair<string, string>> Hizmetler(int pid)
+        /// Kalıcı WMI komutları: ad ve komut. Okumak çoğu bilgisayarda yönetici izni ister; izin yoksa boş döner.
+        static List<KeyValuePair<string, string>> AbonelikOku()
+        {
+            var l = new List<KeyValuePair<string, string>>();
+            try
+            {
+                using (var a = new ManagementObjectSearcher(@"root\subscription", "SELECT Name, CommandLineTemplate, ExecutablePath FROM CommandLineEventConsumer"))
+                    foreach (ManagementObject m in a.Get())
+                        l.Add(new KeyValuePair<string, string>((string)m["Name"], (string)m["CommandLineTemplate"] ?? (string)m["ExecutablePath"] ?? ""));
+            }
+            catch (ManagementException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (Exception e) { Kayit.Hata("wmi aboneliği", e); }
+            return l;
+        }
+
+        static List<KeyValuePair<string, string>> HizmetOku(int pid)
         {
             var l = new List<KeyValuePair<string, string>>();
             try
@@ -237,6 +280,28 @@ namespace Wymcmd
             string c = Duz(calisan), b = Duz(Environment.ExpandEnvironmentVariables(program) + " " + Environment.ExpandEnvironmentVariables(arg ?? ""));
             if (b == "" || !c.EndsWith(b, StringComparison.Ordinal)) return false;
             return c.Length == b.Length || c[c.Length - b.Length - 1] == '\\' || c[c.Length - b.Length - 1] == ' ';
+        }
+
+        /// Görevi kanıtlayacak kadar sıkı karşılaştırma: aynı program ve harfi harfine aynı parametreler.
+        public static bool KomutTam(string calisan, string program, string arg)
+        {
+            string c = calisan.Trim(), a = Environment.ExpandEnvironmentVariables(arg ?? "").Trim(), p = Adaylar.Coz(program ?? "");
+            if (p == "") return false;
+            bool toplu = p.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
+            if (toplu)
+            {
+                // Windows toplu iş dosyasını şöyle açar: cmd.exe /c ""C:\x.bat" parametre"
+                var m = Regex.Match(c, "^(?:\"[^\"]*\\\\cmd\\.exe\"|(?:\\S*\\\\)?cmd(?:\\.exe)?)\\s+/c\\s+(.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+                if (!m.Success) return false;
+                c = m.Groups[1].Value.Trim();
+                if (c.StartsWith("\"\"") && c.EndsWith("\"")) c = c.Substring(1, c.Length - 2).Trim();
+            }
+            if (!c.EndsWith(a, StringComparison.Ordinal)) return false;
+            string bas = c.Substring(0, c.Length - a.Length);
+            if (a != "" && !bas.EndsWith(" ") && !bas.EndsWith("\"")) return false;
+            bas = bas.Trim();
+            if (bas.Length > 1 && bas[0] == '"' && bas.IndexOf('"', 1) == bas.Length - 1) bas = bas.Substring(1, bas.Length - 2);
+            return bas != "" && bas.IndexOf('"') < 0 && Izleyici.Es(Adaylar.Coz(bas), p);
         }
 
         /// Bu programı başlatan görev. kanit boşsa sonuç yalnız tahmindir.
@@ -284,7 +349,7 @@ namespace Wymcmd
                         {
                             if ((int)e.Type != 0) continue;
                             string yol = Adaylar.Coz((string)e.Path ?? ""), arg = (string)e.Arguments ?? "";
-                            if (KomutAyni(s.Komut, yol, arg) || KomutAyni(s.Komut, (string)e.Path ?? "", arg)) y.Tam = true;
+                            if (KomutTam(s.Komut, yol, arg)) y.Tam = true;
                             string ad = yol.Substring(yol.LastIndexOf('\\') + 1);
                             if (ad != "" && (Izleyici.Es(ad, s.Ad) || s.Komut.IndexOf(ad, StringComparison.OrdinalIgnoreCase) >= 0)) y.Program = true;
                         }

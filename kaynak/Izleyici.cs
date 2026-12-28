@@ -232,14 +232,22 @@ namespace Wymcmd
                             && (yarim == null || c.Anahtar > yarim.Anahtar)) yarim = c;
                 if (yarim != null) { OlayAc(yarim, acilan); bekleyenTerminal.RemoveAt(i); continue; }
                 Surec aday = null;
+                int adaySayisi = 0;
                 foreach (var kaynak in new IEnumerable<Surec>[] { canli.Values, olenler })
                     foreach (var c in kaynak)
                         if (Es(c.Ad, "conhost.exe") && !c.Eski && c.Ust != null && c.Ust.Olay == null && !c.Klasik && !c.Ust.Klasik
                             && c.Anahtar <= t.Anahtar && (t.Basla - c.Basla).TotalSeconds < 5
-                            && c.Komut.IndexOf("--headless", StringComparison.OrdinalIgnoreCase) < 0
-                            && (aday == null || c.Anahtar > aday.Anahtar))
-                            aday = c;
-                if (aday != null) OlayAc(aday.Ust, acilan);
+                            && c.Komut.IndexOf("--headless", StringComparison.OrdinalIgnoreCase) < 0)
+                        {
+                            adaySayisi++;
+                            if (aday == null || c.Anahtar > aday.Anahtar) aday = c;
+                        }
+                if (aday != null)
+                {
+                    int once = acilan.Count;
+                    OlayAc(aday.Ust, acilan);
+                    if (acilan.Count > once) acilan[once].SahipTahmin = adaySayisi > 1;
+                }
                 if (aday != null || (DateTime.Now - t.Basla).TotalSeconds > 6) bekleyenTerminal.RemoveAt(i);
             }
         }

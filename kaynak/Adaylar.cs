@@ -24,15 +24,16 @@ namespace Wymcmd
         {
             var l = new List<Olay>();
             try { Gorevler(l); } catch (Exception e) { Kayit.Hata("aday görev", e); }
-            l.AddRange(Baslangiclar());
+            l.AddRange(Baslangiclar(false));
             return l.OrderByDescending(o => o.Aday.Acik).ThenBy(o => o.Aday.Sonraki).ThenBy(o => o.Baslik).ToList();
         }
 
-        public static List<Olay> Baslangiclar()
+        /// hepsi: kendisi pencere göstermeyen programlar ve betikler de (bunlar sonradan siyah pencere açabilir)
+        public static List<Olay> Baslangiclar(bool hepsi)
         {
             var l = new List<Olay>();
-            try { BaslangicKayitlari(l); } catch (Exception e) { Kayit.Hata("başlangıç kaydı", e); }
-            try { BaslangicKlasorleri(l); } catch (Exception e) { Kayit.Hata("başlangıç klasörü", e); }
+            try { BaslangicKayitlari(l, hepsi); } catch (Exception e) { Kayit.Hata("başlangıç kaydı", e); }
+            try { BaslangicKlasorleri(l, hepsi); } catch (Exception e) { Kayit.Hata("başlangıç klasörü", e); }
             foreach (var o in l) o.BaslangicYer = o.Aday.Yer;
             return l;
         }
@@ -58,7 +59,7 @@ namespace Wymcmd
         /// null: kayıt artık yok
         public static bool? BaslangicAcikMi(Olay o)
         {
-            var b = Baslangiclar().Find(x => x.BaslangicYer == o.BaslangicYer && x.Baslik == o.Baslik);
+            var b = Baslangiclar(true).Find(x => x.BaslangicYer == o.BaslangicYer && x.Baslik == o.Baslik);
             return b == null ? (bool?)null : b.Aday.Acik;
         }
 
@@ -131,7 +132,7 @@ namespace Wymcmd
             return t.ToString(Dil.Tr ? "dd.MM HH:mm" : "MMM d, HH:mm");
         }
 
-        static void BaslangicKayitlari(List<Olay> l)
+        static void BaslangicKayitlari(List<Olay> l, bool hepsi)
         {
             var gorulen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var kok in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
@@ -145,7 +146,7 @@ namespace Wymcmd
                             string komut = k.GetValue(ad) as string;
                             if (string.IsNullOrEmpty(komut) || !gorulen.Add(kok + ad + komut)) continue;
                             string yol = Coz(Program1(komut));
-                            if (!KonsolMu(yol)) continue;
+                            if (!hepsi && !KonsolMu(yol)) continue;
                             var o = Yeni(ad, "baslangic", komut, yol);
                             o.Aday.Acik = Onayli(kok, gorunum == RegistryView.Registry32 ? "Run32" : "Run", ad) && Onayli(kok, "Run", ad);
                             o.Aday.Yer = (kok == RegistryHive.CurrentUser ? "HKCU" : "HKLM") + @"\Software\Microsoft\Windows\CurrentVersion\Run";
@@ -154,7 +155,7 @@ namespace Wymcmd
                     }
         }
 
-        static void BaslangicKlasorleri(List<Olay> l)
+        static void BaslangicKlasorleri(List<Olay> l, bool hepsi)
         {
             foreach (var yer in new[] { Environment.SpecialFolder.Startup, Environment.SpecialFolder.CommonStartup })
             {
@@ -169,7 +170,7 @@ namespace Wymcmd
                         yol = (string)kisayol.TargetPath;
                         arg = (string)kisayol.Arguments;
                     }
-                    if (!KonsolMu(yol)) continue;
+                    if (yol == "" || f.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase) || !hepsi && !KonsolMu(yol)) continue;
                     var o = Yeni(Path.GetFileNameWithoutExtension(f), "baslangic", "\"" + yol + "\"" + (arg == "" ? "" : " " + arg), yol);
                     o.Arguman = arg;
                     o.Aday.Acik = Onayli(yer == Environment.SpecialFolder.Startup ? RegistryHive.CurrentUser : RegistryHive.LocalMachine, "StartupFolder", Path.GetFileName(f));
