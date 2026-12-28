@@ -51,8 +51,8 @@ namespace Wymcmd
             if (yer != null) { if (!Directory.Exists(yer)) throw new YanlisKullanim(T("Klasör yok: {0}", yer)); Kayit.Klasor = Path.GetFullPath(yer); }
             else
             {
-                string yan = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kayitlar"), oteki = Path.Combine(YerelKlasor, "ana-kayitlar");
-                Kayit.Klasor = File.Exists(Path.Combine(yan, "pencereler.jsonl")) || !Directory.Exists(oteki) ? yan : oteki;
+                string yan = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "kayitlar"), oteki = Kayit.YerelYer;
+                Kayit.Klasor = Kayit.Winget ? oteki : File.Exists(Path.Combine(yan, "pencereler.jsonl")) || !Directory.Exists(oteki) ? yan : oteki;
             }
             string komut = s.Sozcuk(0) ?? "help";
             if (s.Var("--version")) komut = "version";

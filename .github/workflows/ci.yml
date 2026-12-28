@@ -32,3 +32,23 @@ jobs:
           "$($v.ProductName) $($v.FileVersion)"
           $c = & .\wymcmd-cli.exe version
           if ($LASTEXITCODE -or $c -ne "wymcmd $($v.FileVersion -replace '\.0$')") { throw "command line edition: $c" }
+
+      # The same layout winget makes for a portable program: the files in Packages, a link to each in Links
+      - name: Run the way winget installs it
+        shell: pwsh
+        run: |
+          $w = "$env:LOCALAPPDATA\Microsoft\WinGet"; $links = "$w\Links"; $pkg = "$w\Packages\Talkdedsec.WhyMyCmdOpened_test"
+          $own = "$env:LOCALAPPDATA\wymcmd2\ana-kayitlar"; $csv = "$env:RUNNER_TEMP\out.csv"
+          New-Item -ItemType Directory $links, $pkg, $own -Force | Out-Null
+          foreach ($f in 'wymcmd.exe', 'wymcmd-cli.exe') { Copy-Item $f $pkg; New-Item -ItemType SymbolicLink "$links\$f" -Target "$pkg\$f" | Out-Null }
+          '{"Komut":"cmd /c link-check","Zaman":"\/Date(1767225600000)\/"}' | Set-Content "$own\pencereler.jsonl"
+          foreach ($from in $links, $pkg) {
+            Remove-Item $csv -ErrorAction Ignore
+            $p = Start-Process "$from\wymcmd.exe" '--export', $csv -Wait -PassThru
+            if ($p.ExitCode -or -not (Select-String 'link-check' $csv -Quiet)) { throw "the window edition read other records, started from $from" }
+            $c = & "$from\wymcmd-cli.exe" list --json | Out-String
+            if ($LASTEXITCODE -or $c -notmatch 'link-check') { throw "the command-line edition read other records, started from ${from}: $c" }
+            if (Test-Path "$from\kayitlar") { throw "records were written in $from" }
+          }
+          $p = Start-Process "$links\wymcmd.exe" '--uninstall' -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path $own)) { throw 'uninstall left records behind' }

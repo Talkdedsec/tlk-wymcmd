@@ -11,7 +11,7 @@ using System.Threading;
 [assembly: AssemblyTitle("wymcmd recorder (nöbetçi)")]
 [assembly: AssemblyProduct("wymcmd")]
 [assembly: AssemblyCompany("Talkdedsec")]
-[assembly: AssemblyVersion("2.0.1.0")]
+[assembly: AssemblyVersion("2.0.2.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Wymcmd

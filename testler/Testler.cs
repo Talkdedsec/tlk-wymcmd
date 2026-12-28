@@ -401,6 +401,13 @@ namespace Wymcmd
             Esit(Path.Combine(y, "k"), Kayit.YerSec(Path.Combine(y, "k"), yedek));
             Esit(0, Directory.GetFiles(Path.Combine(y, "k")).Length);
         }
+        static void Test_Kayit_WingetKurulumu()
+        {
+            Dogru(Kayit.WingetMi(@"C:\Users\a\AppData\Local\Microsoft\WinGet\Links\wymcmd.exe"), "bağlantı");
+            Dogru(Kayit.WingetMi(@"C:\Program Files\winget\packages\Talkdedsec.WhyMyCmdOpened_x\wymcmd.exe"), "paket");
+            string d = Path.Combine(Yer(), "wymcmd.exe"); File.WriteAllText(d, "x");
+            Dogru(!Kayit.WingetMi(d) && !Kayit.WingetMi(@"C:\winget\wymcmd.exe"), "elle indirilen");
+        }
         static void Test_Kayit_BozukSatirGerisiniBozmaz()
         {
             Esit(2, Kayit.Coz(new[] { Kayit.Metin(new Olay { Komut = "a" }), "{\"Komut\":\"yar", "", Kayit.Metin(new Olay { Komut = "b" }) }).Count);

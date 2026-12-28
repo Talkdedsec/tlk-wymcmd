@@ -160,7 +160,8 @@ namespace Wymcmd
                 Ekranda(() =>
                 {
                     Action son = () => { Calistir("explorer.exe", "/select,\"" + Assembly.GetExecutingAssembly().Location + "\""); Cik(); };
-                    if (kalan.Count == 0) son(); else Sor(T("Bazı dosyalar silinemedi"), string.Join("\n", kalan), T("Çıkış"), son);
+                    if (kalan.Count == 0 && Kayit.Winget) Sor(T("Son adım"), T("Program winget ile kurulmuş. Dosyalarını silmek için bir komut penceresine şunu yaz:") + "\n\nwinget uninstall Talkdedsec.WhyMyCmdOpened", T("Çıkış"), Cik);
+                    else if (kalan.Count == 0) son(); else Sor(T("Bazı dosyalar silinemedi"), string.Join("\n", kalan), T("Çıkış"), son);
                 });
             }) { IsBackground = true };
             is1.Start();
