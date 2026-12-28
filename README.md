@@ -4,7 +4,7 @@
 
 **Why did my CMD open?** wymcmd catches the console window (cmd, PowerShell) that flashes up and vanishes, then tells you what ran, who opened it and how to stop it.
 
-[Türkçe](README.tr.md) · [Site](https://talkdedsec.github.io/tlk-wymcmd/en/) · [Download](https://github.com/Talkdedsec/tlk-wymcmd/releases/latest)
+[Türkçe](README.tr.md) · [Site](https://talkdedsec.github.io/tlk-wymcmd/en/) · [Download v2](https://github.com/Talkdedsec/tlk-wymcmd/releases/latest) · [Download v1](https://github.com/Talkdedsec/tlk-wymcmd/releases/tag/v0.4.4)
 
 | Version | Status |
 |---|---|

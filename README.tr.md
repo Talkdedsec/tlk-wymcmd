@@ -4,7 +4,7 @@
 
 Bir an görünüp kapanan siyah (cmd, PowerShell) pencereyi yakalar; ne çalıştığını, kimin açtığını ve nasıl durduracağını söyler.
 
-[English](README.md) · [Site](https://talkdedsec.github.io/tlk-wymcmd/) · [İndir](https://github.com/Talkdedsec/tlk-wymcmd/releases/latest)
+[English](README.md) · [Site](https://talkdedsec.github.io/tlk-wymcmd/) · [v2'yi indir](https://github.com/Talkdedsec/tlk-wymcmd/releases/latest) · [v1'i indir](https://github.com/Talkdedsec/tlk-wymcmd/releases/tag/v0.4.4)
 
 | Sürüm | Durum |
 |---|---|
