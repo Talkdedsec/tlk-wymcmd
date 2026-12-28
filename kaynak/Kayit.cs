@@ -11,7 +11,7 @@ namespace Wymcmd
     static class Kayit
     {
         static readonly object kilit = new object();
-        const int EnCok = 2000;
+        public const int EnCok = 5000;
         static string klasor;
 
         /// Yönetici izniyle açılan yardımcı kopya hiçbir dosyaya yazmaz: klasörü başkası değiştirmiş olabilir.
@@ -79,7 +79,26 @@ namespace Wymcmd
                 return r.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         }
 
-        /// Dosya çok uzadıysa en yeni 2000 satırı bırakır.
+        /// Yer açmak gerekince kimler kalsın: önce her açanın son 20 kaydı, sonra en yeniler. Çok sık gelen bir pencere, seyrek geleni listeden silemez.
+        public static bool[] Kalacaklar(IList<string> anahtarlar, int enCok)
+        {
+            var kal = new bool[anahtarlar.Count];
+            var sayi = new Dictionary<string, int>();
+            int n = 0;
+            for (int i = kal.Length - 1; i >= 0 && n < enCok; i--)
+            {
+                int s;
+                sayi.TryGetValue(anahtarlar[i], out s);
+                if (s >= 20) continue;
+                sayi[anahtarlar[i]] = s + 1;
+                kal[i] = true;
+                n++;
+            }
+            for (int i = kal.Length - 1; i >= 0 && n < enCok; i--) if (!kal[i]) { kal[i] = true; n++; }
+            return kal;
+        }
+
+        /// Dosya çok uzadıysa eskileri siler. Biraz fazla siler ki her açılışta yeniden yazılmasın.
         public static string[] Kirp()
         {
             lock (kilit)
@@ -87,8 +106,13 @@ namespace Wymcmd
                 if (!File.Exists(Dosya)) return new string[0];
                 var satirlar = Satirlar(Dosya);
                 if (satirlar.Length <= EnCok || !Yazma) return satirlar;
-                var kalan = new string[EnCok];
-                Array.Copy(satirlar, satirlar.Length - EnCok, kalan, 0, EnCok);
+                var dolu = new List<string>();
+                var anahtar = new List<string>();
+                foreach (var s in satirlar) foreach (var o in Coz(new[] { s })) { dolu.Add(s); anahtar.Add(o.Anahtar); }
+                var kal = Kalacaklar(anahtar, EnCok * 9 / 10);
+                int sira = 0;
+                dolu.RemoveAll(x => !kal[sira++]);
+                var kalan = dolu.ToArray();
                 Yerine(Dosya, string.Join(Environment.NewLine, kalan) + Environment.NewLine);
                 return kalan;
             }

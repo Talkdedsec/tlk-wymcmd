@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 ## 2.0.0
 
@@ -18,7 +18,10 @@ A new program under the same name, written from scratch.
 - Looks back at the last 7 days of the Windows task history, exports to CSV and JSON, decodes `-EncodedCommand`.
 - Names the hidden script (wscript, pythonw and similar), the service or the WMI entry behind a window.
 - **Expert mode:** process numbers, exit codes, SHA-256, the full parent chain, copy as JSON, and ending a program now
-  or whenever it appears.
+  or whenever the same command appears. Windows system processes, installers and disk tools are never ended.
+- When a task starts a program and that program opens the window, the task is named.
+- **Remove wymcmd** in the settings, or `wymcmd.exe --uninstall`, takes out everything it left on the computer.
+- Keeps up to 5,000 records, and a rare window is not pushed out by a frequent one.
 - **`wymcmd-cli.exe`**, a separate command-line edition: `watch`, `why`, `list`, `openers`, `history`, `sources`,
   `tasks`, `task`, `tree`, `check`, `export`, all with `--json`. `history` reads the task history, the Security log,
   Sysmon and PowerShell script blocks.

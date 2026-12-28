@@ -16,13 +16,14 @@ namespace Wymcmd
         public string Kaynak = "", Program = "", Komut = "", UstAd = "", UstKomut = "", Gorev = "", Kullanici = "";
         public int Pid, UstPid;
         public int? Kod;
+        public string Parca = ""; // PowerShell betiğinin kimliği; uzun betik birkaç parça yazılır
     }
 
     /// Geriye dönük arama: hiçbir şey izlemiyorken açılanlar, Windows'ta açık olan kayıtlardan bulunur.
     /// Hiçbir kaydı açmaz ya da değiştirmez, yalnız okur.
     static class Izler
     {
-        public const string Acik = "open", Kapali = "off", Yonetici = "admin", Yok = "missing";
+        public const string Acik = "open", Kapali = "off", Yonetici = "admin", Yok = "missing", Yavas = "slow";
         public static readonly string[] Kaynaklar = { "task", "security", "sysmon", "powershell" };
         const int EnCok = 50000;
 
@@ -43,21 +44,19 @@ namespace Wymcmd
         {
             try
             {
-                using (var r = new EventLogReader(new EventLogQuery(Gunluk1(kaynak), PathType.LogName, "*[System[" + Olaylar(kaynak) + "]]") { ReverseDirection = true }))
-                using (var e = r.ReadEvent())
-                {
-                    if (e != null) return Acik;
-                    if (kaynak != "task") return Kapali;
-                    using (var a = new EventLogConfiguration(Gunluk.Ad)) return a.IsEnabled ? Acik : Kapali;
-                }
+                bool var1 = false;
+                if (!Gunluk.Tara(Gunluk1(kaynak), "*[System[" + Olaylar(kaynak) + "]]", 5, e => { var1 = true; return false; })) return Yavas;
+                if (var1) return Acik;
+                if (kaynak != "task") return Kapali;
+                using (var a = new EventLogConfiguration(Gunluk.Ad)) return a.IsEnabled ? Acik : Kapali;
             }
             catch (EventLogNotFoundException) { return Yok; }
             catch (UnauthorizedAccessException) { return Yonetici; }
             catch (EventLogException) { return Yok; }
         }
 
-        /// Yeniden eskiye. Yalnız konsol programları; hepsi istenirse ötekiler de.
-        public static List<Iz> Bul(IEnumerable<string> kaynaklar, TimeSpan sure, bool hepsi)
+        /// Yeniden eskiye. Yalnız konsol programları; hepsi istenirse ötekiler de. Süresi yetmeyen kaynağın adı yarim listesine yazılır.
+        public static List<Iz> Bul(IEnumerable<string> kaynaklar, TimeSpan sure, bool hepsi, List<string> yarim)
         {
             var l = new List<Iz>();
             foreach (var k in kaynaklar)
@@ -68,19 +67,18 @@ namespace Wymcmd
                     continue;
                 }
                 var gelen = new List<Iz>();
-                var saat = Stopwatch.StartNew();
                 string sorgu = "*[System[" + Olaylar(k) + " and TimeCreated[timediff(@SystemTime) <= " + (long)sure.TotalMilliseconds + "]]]";
-                using (var r = new EventLogReader(new EventLogQuery(Gunluk1(k), PathType.LogName, sorgu) { ReverseDirection = true }))
-                    for (var e = r.ReadEvent(); e != null && saat.Elapsed.TotalSeconds < 30 && gelen.Count < EnCok; e = r.ReadEvent())
-                        using (e) { var i = Coz(k, e.ToXml()); if (i != null) gelen.Add(i); }
-                // PowerShell her parçayı ayrı yazar; aynı çalışmanın yalnız ilk parçası kalır
-                if (k == "powershell") gelen = gelen.GroupBy(x => x.Pid + "|" + x.Zaman.Date.Ticks).Select(g => g.Last()).ToList();
+                if (!Gunluk.Tara(Gunluk1(k), sorgu, 30, e => { var i = Coz(k, e.ToXml()); if (i != null) gelen.Add(i); return gelen.Count < EnCok; }) || gelen.Count >= EnCok) yarim.Add(k);
+                if (k == "powershell") gelen = Parcala(gelen);
                 l.AddRange(gelen);
             }
             var bak = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             Func<string, bool> konsol = y => { bool v; if (!bak.TryGetValue(y, out v)) bak[y] = v = Adaylar.KonsolMu(y); return v; };
             return Birlestir(l.Where(x => x.Kaynak == "powershell" || hepsi || (!x.Program.EndsWith("\\conhost.exe", StringComparison.OrdinalIgnoreCase) && konsol(x.Program))).ToList());
         }
+
+        /// Bir betiğin parçalarından ilki kalır; aynı pencerede çalışan ayrı betikler ayrı satırdır.
+        public static List<Iz> Parcala(List<Iz> gelen) { return gelen.GroupBy(x => x.Pid + "|" + (x.Parca != "" ? x.Parca : x.Komut)).Select(g => g.OrderBy(x => x.Zaman).First()).OrderByDescending(x => x.Zaman).ToList(); }
 
         /// Olayın alanlarını adıyla okur; sürümden sürüme sıraları değişir.
         public static Iz Coz(string kaynak, string xml)
@@ -109,6 +107,7 @@ namespace Wymcmd
                     var c = sis.Element(n + "Execution");
                     i.Pid = c == null || c.Attribute("ProcessID") == null ? 0 : Sayi(c.Attribute("ProcessID").Value);
                     i.Program = "powershell";
+                    i.Parca = al("ScriptBlockId");
                     i.Komut = al("Path") != "" ? al("Path") : Tek(al("ScriptBlockText"));
                     break;
             }

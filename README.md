@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/banner.png" alt="wymcmd: who opened that black window?" width="920"></p>
+﻿<p align="center"><img src="docs/img/banner.png" alt="wymcmd: who opened that black window?" width="920"></p>
 
 # wymcmd
 
@@ -43,7 +43,7 @@ Settings > **Export records**, or without opening the window:
 
 ### For technical users
 
-**Expert mode** (in the settings, off by default) adds process numbers, exit codes, the SHA-256 of the file, the full parent chain and **Copy JSON**. It can also end a program now, or every time it appears. That rule asks first, applies only while wymcmd is open, and never fires on a guess.
+**Expert mode** (in the settings, off by default) adds process numbers, exit codes, the SHA-256 of the file, the full parent chain and **Copy JSON**. It can also end a program now, or every time the same opener runs the same command. That rule asks first, applies only while wymcmd is open, and never fires on a guess. Windows system processes, installers and disk tools are never ended.
 
 **`wymcmd-cli.exe`** is the separate command-line edition. It works on its own and reads the same records:
 
@@ -79,6 +79,16 @@ Every command except `help` and `version` takes `--json`. Exit codes: 0 done, 1 
 
 Settings > **Tasks that ran while closed** reads the last 7 days of the Windows task history. That history is off on most computers; wymcmd offers to turn it on, which needs administrator approval once.
 
+## Remove it
+
+Settings > **Remove wymcmd**, or without opening the window:
+
+```powershell
+.\wymcmd.exe --uninstall
+```
+
+This stops the recorder and deletes its files, the startup entries, all records and all settings. Then delete `wymcmd.exe` yourself. Tasks you made windowless keep working that way; put them back first if you want to.
+
 ## Coming from v1
 
 v2 is a separate program for the same job. It does not install over v1 and does not take over its records. To remove v1, use its own command: `wymcmd uninstall --purge`.
@@ -104,9 +114,11 @@ Records stay on your computer and are not sent anywhere. "Search the web" opens 
 - It only catches windows that open while the program or the recorder is running.
 - A window that closes within a few milliseconds is recorded, but its opener may stay unknown.
 - It does not count new tabs in a Terminal that is already open.
+- It keeps up to 5,000 records. When that is full, the oldest records of the most frequent openers go first; every opener keeps its latest 20.
+- When Windows does not tell whose window it is, the owner is a guess and is marked as one.
 - Tested on 64-bit Windows 11. Not tested on Windows 10, or with windows opened by services and elevated programs.
-- Ending a program is usually immediate, but in Windows Terminal it can take a few seconds, until wymcmd is sure whose window it is.
-- Reading the Security log and Sysmon was tested with sample events only, not on a computer where they are on. `history` lists programs that were started, not windows that were seen.
+- Ending a program is usually immediate, but in Windows Terminal it can take a few seconds, until wymcmd knows whose window it is. A guess is never ended.
+- Reading the Security log and Sysmon was tested with sample events only, not on a computer where they are on. `history` lists programs that were started, not windows that were seen. On a very large log it reads the newest part and says so.
 - It is not an antivirus; the suspicious command mark is only a hint.
 
 ## License

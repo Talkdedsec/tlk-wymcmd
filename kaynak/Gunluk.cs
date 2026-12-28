@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
@@ -51,28 +52,58 @@ namespace Wymcmd
             return g;
         }
 
+        /// Günlüğü yeniden eskiye okur; süre dolunca Windows o an arıyor olsa bile bırakır. Sonuna kadar gelindiyse true.
+        /// al false dönerse durur. Süre dolduktan sonra al bir daha çağrılmaz.
+        public static bool Tara(string gunluk, string sorgu, double saniye, Func<EventRecord, bool> al)
+        {
+            var kilit = new object();
+            bool dur = false;
+            Exception hata = null;
+            EventLogReader okur = null;
+            var kol = new Thread(() =>
+            {
+                try
+                {
+                    using (var r = new EventLogReader(new EventLogQuery(gunluk, PathType.LogName, sorgu) { ReverseDirection = true }))
+                    {
+                        lock (kilit) okur = r;
+                        for (var e = r.ReadEvent(); e != null; e = r.ReadEvent())
+                            using (e) lock (kilit) if (dur || !al(e)) return;
+                    }
+                }
+                catch (Exception e) { hata = e; }
+            }) { IsBackground = true };
+            kol.Start();
+            if (!kol.Join(TimeSpan.FromSeconds(saniye)))
+            {
+                lock (kilit) dur = true;
+                try { if (okur != null) okur.CancelReading(); } catch (Exception) { }
+                return false;
+            }
+            if (hata != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(hata).Throw();
+            return true;
+        }
+
         /// 129: program başlatıldı (görev, program, numara). 201: bitti (görev, .., .., kod, numara).
         public static List<Baslama> Oku(TimeSpan sure, bool kodlar)
         {
             var l = new List<Baslama>();
             var kod = new List<KeyValuePair<int, KeyValuePair<DateTime, int>>>();
-            var saat = Stopwatch.StartNew();
             string sorgu = "*[System[(EventID=129" + (kodlar ? " or EventID=201" : "") + ") and TimeCreated[timediff(@SystemTime) <= " + (long)sure.TotalMilliseconds + "]]]";
             try
             {
-                using (var r = new EventLogReader(new EventLogQuery(Ad, PathType.LogName, sorgu) { ReverseDirection = true }))
-                    for (var e = r.ReadEvent(); e != null && saat.Elapsed.TotalSeconds < 15 && l.Count < 20000; e = r.ReadEvent())
-                        using (e)
+                Tara(Ad, sorgu, 15, e =>
                         {
                             var p = e.Properties;
-                            if (e.TimeCreated == null) continue;
+                            if (e.TimeCreated == null) return true;
                             if (e.Id == 129 && p.Count >= 3)
                                 l.Add(new Baslama { Gorev = Convert.ToString(p[0].Value), Program = Convert.ToString(p[1].Value), Pid = unchecked((int)Convert.ToInt64(p[2].Value)), Zaman = e.TimeCreated.Value });
                             else if (e.Id == 201 && p.Count >= 5)
                             {
                                 kod.Add(new KeyValuePair<int, KeyValuePair<DateTime, int>>(unchecked((int)Convert.ToInt64(p[4].Value)), new KeyValuePair<DateTime, int>(e.TimeCreated.Value, unchecked((int)Convert.ToInt64(p[3].Value)))));
                             }
-                        }
+                            return l.Count < 20000;
+                        });
             }
             catch (Exception e) { Kayit.Hata("görev geçmişi", e); }
             // yeniden eskiye okundu ki sınıra gelinirse son günler kalsın; eşleştirme eskiden yeniye yapılır

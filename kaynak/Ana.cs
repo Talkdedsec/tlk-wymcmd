@@ -59,11 +59,17 @@ namespace Wymcmd
             string ad = "wymcmd2" + (i >= 0 && i + 1 < arg.Length ? "." + arg[i + 1] : "");
             Ad = ad;
             Izleyici.TamListe = arg.Contains("--tam-liste");
-            bool kapat = arg.Contains("--kapat"), yeni;
+            bool kapat = arg.Contains("--kapat"), kaldir = arg.Contains("--uninstall"), yeni;
             using (var tek = new Mutex(true, ad + ".Tek", out yeni))
             using (var goster = new EventWaitHandle(false, EventResetMode.AutoReset, ad + ".Goster"))
             using (var cik = new EventWaitHandle(false, EventResetMode.AutoReset, ad + ".Kapat"))
             {
+                if (kaldir)
+                {
+                    if (!yeni) { cik.Set(); try { yeni = tek.WaitOne(15000); } catch (AbandonedMutexException) { yeni = true; } }
+                    Environment.ExitCode = yeni && Kaldirma.Yap().Count == 0 ? 0 : 1;
+                    return;
+                }
                 if (!yeni && arg.Contains("--bekle")) // dil değişince eski kopyanın kapanması beklenir
                     try { yeni = tek.WaitOne(10000); } catch (AbandonedMutexException) { yeni = true; }
                 if (!yeni) { (kapat ? cik : goster).Set(); return; }
@@ -260,6 +266,7 @@ namespace Wymcmd
             Tikla("AGecmis", () => { pop.IsOpen = false; GecmiseBak(); });
             Tikla("GecmisGit", GecmiseBak);
             Tikla("ASil", () => { pop.IsOpen = false; Sor(T("Bütün kayıtlar silinsin mi?"), T("{0} kayıt kalıcı olarak silinir, geri alınamaz. Ayarların durur.", olaylar.Count), T("Kayıtları sil"), KayitlariSil); });
+            Tikla("AKaldir", () => { pop.IsOpen = false; Sor(T("wymcmd kaldırılsın mı?"), T("Nöbetçi, Windows ile başlama ayarları, bütün kayıtlar ve ayarlar silinir, geri alınamaz. Penceresiz yaptığın görevler öyle kalır; eski hâline döndüreceksen önce onu yap. Sonunda klasör açılır, wymcmd dosyalarını sen silersin."), T("Kaldır"), Kaldir); });
             Tikla("ASite", () => { pop.IsOpen = false; Calistir("https://talkdedsec.com", ""); });
             Tikla("AGithub", () => { pop.IsOpen = false; Calistir("https://github.com/Talkdedsec", ""); });
             Tikla("ACikis", Cik);
@@ -303,7 +310,12 @@ namespace Wymcmd
                     if (Sonlanir(ayar, o)) Sonlandir(o);
                     else if (ayar.Kucultulen.Contains(o.Anahtar)) Izleyici.Kucult(o.Pencere);
                     olaylar.Add(o);
-                    if (olaylar.Count > 2000 && olaylar[0].Yazildi) olaylar.RemoveAt(0);
+                    if (olaylar.Count > Kayit.EnCok)
+                    {
+                        var kalan = Kayit.Kalacaklar(olaylar.ConvertAll(x => x.Anahtar), Kayit.EnCok * 9 / 10);
+                        int sira = 0;
+                        olaylar.RemoveAll(x => !kalan[sira++] && x.Yazildi && x != secili);
+                    }
                     if (o.Bitis != null) Bitir(o);
                     Yenile();
                     if (ayar.Bildirim && !ayar.Susturulan.Contains(o.Anahtar) && !(ayar.TamEkrandaSus && TamEkran()))
@@ -316,22 +328,24 @@ namespace Wymcmd
         }
 
         /// Kural yalnız uzman modunda ve açan kesin biliniyorsa işler; tahmin yüzünden başka bir program kapanmaz.
-        public static bool Sonlanir(Ayar a, Olay o) { return a.Uzman && a.Sonlanan.Contains(o.Anahtar) && SonlanabilirMi(o); }
-        static bool SonlanabilirMi(Olay o) { return !o.SahipTahmin && o.Tur != "bilinmiyor" && !(o.Tur == "gorev" && o.GorevYol == ""); }
+        public static bool Sonlanir(Ayar a, Olay o) { return a.Uzman && a.Sonlanan.Contains(o.KomutAnahtari) && SonlanabilirMi(o); }
+        static bool SonlanabilirMi(Olay o) { return !o.SahipTahmin && !Izleyici.Korunan(o.Ne) && o.Tur != "bilinmiyor" && !(o.Tur == "gorev" && o.GorevYol == ""); }
 
         void Sonlandir(Olay o)
         {
             if (o.Surec == null) return;
-            if (izleyici.Sonlandir(o.Surec)) o.Sonlandirildi = true;
+            var son = izleyici.Sonlandir(o.Surec);
+            if (son == Izleyici.Son.Oldu) o.Sonlandirildi = true;
+            else if (son == Izleyici.Son.Korunuyor) bildirim.Haber(T("Sonlandırılmadı"), T("{0} içinde Windows'un ya da bir kurulumun işi çalışıyor. Yarıda kesmek bilgisayarı bozabilir.", o.Ne));
             else if (o.Bitis == null) bildirim.Haber(T("Sonlandırılamadı"), T("{0} yönetici izniyle çalışıyor olabilir.", o.Ne));
         }
 
         void SonlandirAyarla(bool ac)
         {
             var o = secili;
-            if (!ac) { ayar.Sonlanan.Remove(o.Anahtar); ayar.Yaz(); return; }
+            if (!ac) { ayar.Sonlanan.Remove(o.KomutAnahtari); ayar.Yaz(); Yenile(); return; }
             DetayYaz(); // onaylanana kadar kapalı görünsün
-            Sor(T("Her geldiğinde sonlandırılsın mı?"), T("{0} bundan sonra her siyah pencere açtığında program ve onun açtıkları hemen kapatılır. Yedekleme ya da güncelleme gibi bir işse yarıda kalır. Yalnız wymcmd açıkken ve uzman modunda çalışır.", Yazim.Baslik(o)), T("Sonlandır"), () => { ayar.Sonlanan.Remove(o.Anahtar); ayar.Sonlanan.Add(o.Anahtar); ayar.Yaz(); Yenile(); });
+            Sor(T("Her geldiğinde sonlandırılsın mı?"), T("{0} bu komutu her çalıştırdığında pencere ve onun açtıkları hemen kapatılır, iş yarıda kalır. Açanın başka komutlarına dokunulmaz. Yalnız wymcmd açıkken ve uzman modunda çalışır.\n\nKomut: {1}", Yazim.Baslik(o), Yazim.Kisalt(o.Komut, 200)), T("Sonlandır"), () => { ayar.Sonlanan.Remove(o.KomutAnahtari); ayar.Sonlanan.Add(o.KomutAnahtari); ayar.Yaz(); Yenile(); });
         }
 
         void Bitir(Olay o)
@@ -524,7 +538,7 @@ namespace Wymcmd
             ayarDoluyor = true;
             Bul<CheckBox>("SBildir").IsChecked = !ayar.Susturulan.Contains(o.Anahtar);
             Bul<CheckBox>("SKucult").IsChecked = ayar.Kucultulen.Contains(o.Anahtar);
-            Bul<CheckBox>("SSonlandir").IsChecked = ayar.Sonlanan.Contains(o.Anahtar);
+            Bul<CheckBox>("SSonlandir").IsChecked = ayar.Sonlanan.Contains(o.KomutAnahtari);
             Bul<CheckBox>("SSonlandir").Visibility = ayar.Uzman && SonlanabilirMi(o) ? Visibility.Visible : Visibility.Collapsed;
             Bul<Button>("BitirDugme").Visibility = ayar.Uzman && o.Surec != null && o.Bitis == null ? Visibility.Visible : Visibility.Collapsed;
             ayarDoluyor = false;
@@ -554,10 +568,13 @@ namespace Wymcmd
             if (o.CikisKodu != null) b.Add(new Kalem { Sag = T("Bitiş"), Yazi = Sonuclar.Kod(o.CikisKodu.Value) });
             if (o.Nobetci) b.Add(new Kalem { Sag = T("Kaydeden"), Yazi = T("Nöbetçi (wymcmd kapalıyken)") });
             if (o.Imza != "") b.Add(new Kalem { Sag = T("Dijital imza"), Yazi = Yazim.Imza(o.Imza) });
+            if (o.BaslatanGorev != "") b.Add(new Kalem { Sag = T("Programı başlatan"), Yazi = T("görev: {0}", o.BaslatanGorev) });
             if (o.Sonlandirildi) b.Add(new Kalem { Sag = T("Kapatan"), Yazi = T("wymcmd sonlandırdı") });
             if (ayar.Uzman)
             {
                 b.Add(new Kalem { Sag = "ID", Yazi = o.Kimlik6 });
+                int kural = ayar.Sonlanan.Count(x => x.StartsWith(o.Anahtar + "\n"));
+                if (kural > 0) b.Add(new Kalem { Sag = T("Sonlandırılan"), Yazi = T("bu açanın {0} komutu; kapatmak için Tek tek listesinde o komutu seç", kural) });
                 if (o.Pid != 0) b.Add(new Kalem { Sag = "PID", Yazi = o.Pid.ToString() });
                 if (o.CikisKodu != null) b.Add(new Kalem { Sag = T("Bitiş kodu"), Yazi = o.CikisKodu.Value + " (0x" + o.CikisKodu.Value.ToString("X") + ")" });
                 string oz = OzetAl(o);
@@ -816,7 +833,7 @@ namespace Wymcmd
         static bool BaslangictaMi()
         {
             using (var k = Registry.CurrentUser.OpenSubKey(RunYolu))
-                return k != null && Izleyici.Es(k.GetValue(Program.Ad) as string, BaslangicKomutu);
+                return k != null && Izleyici.Es(k.GetValue(Program.Ad) as string, BaslangicKomutu) && NobetciKur.Onayli(Program.Ad);
         }
 
         static bool BaslangicYaz(bool ac)
@@ -825,6 +842,7 @@ namespace Wymcmd
             {
                 using (var k = Registry.CurrentUser.CreateSubKey(RunYolu))
                     if (ac) k.SetValue(Program.Ad, BaslangicKomutu); else k.DeleteValue(Program.Ad, false);
+                NobetciKur.OnayiSil(Program.Ad); // Görev Yöneticisi'nde kapatılmışsa o işaret de kalkar
                 return true;
             }
             catch (Exception e) { Kayit.Hata("başlangıç", e); return false; }

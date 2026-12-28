@@ -137,7 +137,7 @@
                   </StackPanel></CheckBox>
                   <CheckBox x:Name="SSonlandir" Visibility="Collapsed"><StackPanel>
                     <TextBlock Text="Gelince sonlandır"/>
-                    <TextBlock Text="Pencerenin programı ve onun açtıkları hemen kapatılır, iş yarıda kalır." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
+                    <TextBlock Text="Yalnız bu komut. Pencere ve onun açtıkları hemen kapatılır, iş yarıda kalır." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
                   </StackPanel></CheckBox>
                 </StackPanel></Border>
 
@@ -210,6 +210,7 @@
             <Button x:Name="AZamanlayici" Style="{StaticResource Baglanti}" Content="Görev Zamanlayıcı'yı aç" Margin="-6,0"/>
             <Button x:Name="AKlasor" Style="{StaticResource Baglanti}" Content="Kayıt klasörünü aç" Margin="-6,0"/>
             <Button x:Name="ASil" Style="{StaticResource Baglanti}" Foreground="#FF8A80" Content="Bütün kayıtları sil" Margin="-6,0"/>
+            <Button x:Name="AKaldir" Style="{StaticResource Baglanti}" Foreground="#FF8A80" Content="wymcmd'yi kaldır" Margin="-6,0"/>
             <Border Height="1" Background="{StaticResource Cizgi}" Margin="0,8"/>
             <DockPanel><Button x:Name="ACikis" DockPanel.Dock="Right" Style="{StaticResource Baglanti}" Foreground="{StaticResource Yazi}" Content="Programdan çık" Margin="0,0,-6,0"/>
               <Button x:Name="ASite" Style="{StaticResource Baglanti}" Content="talkdedsec.com" Margin="-6,0"/></DockPanel>

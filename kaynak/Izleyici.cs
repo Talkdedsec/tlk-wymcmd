@@ -232,21 +232,19 @@ namespace Wymcmd
                             && (yarim == null || c.Anahtar > yarim.Anahtar)) yarim = c;
                 if (yarim != null) { OlayAc(yarim, acilan); bekleyenTerminal.RemoveAt(i); continue; }
                 Surec aday = null;
-                int adaySayisi = 0;
                 foreach (var kaynak in new IEnumerable<Surec>[] { canli.Values, olenler })
                     foreach (var c in kaynak)
                         if (Es(c.Ad, "conhost.exe") && !c.Eski && c.Ust != null && c.Ust.Olay == null && !c.Klasik && !c.Ust.Klasik
                             && c.Anahtar <= t.Anahtar && (t.Basla - c.Basla).TotalSeconds < 5
                             && c.Komut.IndexOf("--headless", StringComparison.OrdinalIgnoreCase) < 0)
                         {
-                            adaySayisi++;
                             if (aday == null || c.Anahtar > aday.Anahtar) aday = c;
                         }
                 if (aday != null)
                 {
                     int once = acilan.Count;
                     OlayAc(aday.Ust, acilan);
-                    if (acilan.Count > once) acilan[once].SahipTahmin = adaySayisi > 1;
+                    if (acilan.Count > once) acilan[once].SahipTahmin = true; // pencerenin kendisi görülmedi; tek aday da olsa kesin denemez
                 }
                 if (aday != null || (DateTime.Now - t.Basla).TotalSeconds > 6) bekleyenTerminal.RemoveAt(i);
             }
@@ -373,27 +371,59 @@ namespace Wymcmd
             }
         }
 
+        public enum Son { Oldu, Korunuyor, Olmadi }
+
+        /// Kapanınca Windows'u düşüren ya da yarıda kalırsa bilgisayarı bozabilecek programlar; içinde bunlardan biri çalışan pencere sonlandırılmaz.
+        static readonly HashSet<string> Korunanlar = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "smss.exe", "csrss.exe", "wininit.exe", "winlogon.exe", "services.exe", "lsass.exe", "lsaiso.exe", "svchost.exe", "dwm.exe", "explorer.exe", "fontdrvhost.exe", "sihost.exe", "taskhostw.exe", "ctfmon.exe", "WindowsTerminal.exe",
+            "msiexec.exe", "TrustedInstaller.exe", "TiWorker.exe", "dism.exe", "DismHost.exe", "sfc.exe", "chkdsk.exe", "autochk.exe", "format.com", "diskpart.exe", "defrag.exe", "wusa.exe", "wuauclt.exe", "setuphost.exe", "bcdedit.exe", "bcdboot.exe", "bootrec.exe", "reagentc.exe", "manage-bde.exe", "vssadmin.exe", "wbadmin.exe", "convert.exe" };
+        public static bool Korunan(string ad) { return Korunanlar.Contains(ad) || ad.StartsWith("wymcmd", StringComparison.OrdinalIgnoreCase); }
+
+        static bool Korunur(Surec s)
+        {
+            bool kritik;
+            return Korunan(s.Ad) || s.Pid == System.Diagnostics.Process.GetCurrentProcess().Id || (s.Tutamak != IntPtr.Zero && IsProcessCritical(s.Tutamak, out kritik) && kritik);
+        }
+
+        List<Surec> Altlari(Surec kok)
+        {
+            var l = new List<Surec>();
+            foreach (var s in canli.Values)
+                for (var u = s.Ust; u != null; u = u.Ust) if (u == kok) { l.Add(s); break; }
+            return l;
+        }
+
         /// Pencerenin programını ve onun açtıklarını sonlandırır. Numara tutulduğu için başka bir programa denk gelmez.
-        public bool Sonlandir(Surec kok)
+        public Son Sonlandir(Surec kok)
         {
             Tara();
             lock (kilit)
             {
-                if (kok == null || kok.Bitis != null || kok.Tutamak == IntPtr.Zero) return false;
-                var l = new List<Surec> { kok };
-                foreach (var s in canli.Values)
-                    for (var u = s.Ust; u != null; u = u.Ust) if (u == kok) { l.Add(s); break; }
-                bool oldu = false;
-                foreach (var s in l)
-                {
-                    if (s.Tutamak == IntPtr.Zero) continue;
-                    IntPtr h = OpenProcess(1, false, s.Pid);
-                    if (h == IntPtr.Zero) continue;
-                    if (TerminateProcess(h, 1) && s == kok) oldu = true;
-                    CloseHandle(h);
-                }
-                return oldu;
+                if (kok == null || kok.Bitis != null || kok.Tutamak == IntPtr.Zero) return Son.Olmadi;
+                if (Korunur(kok) || Altlari(kok).Exists(Korunur)) return Son.Korunuyor;
+                if (!Bitir(kok)) return Son.Olmadi;
             }
+            // önce kök kapandı, yenisini açamaz; bu sırada doğmuş olanlar için yeniden bakılır
+            for (int i = 0; i < 5; i++)
+            {
+                Tara();
+                lock (kilit)
+                {
+                    var l = Altlari(kok).FindAll(s => !Korunur(s));
+                    if (l.Count == 0) break;
+                    foreach (var s in l) Bitir(s);
+                }
+                Thread.Sleep(20);
+            }
+            return Son.Oldu;
+        }
+
+        static bool Bitir(Surec s)
+        {
+            if (s.Tutamak == IntPtr.Zero) return false;
+            IntPtr h = OpenProcess(1, false, s.Pid);
+            if (h == IntPtr.Zero) return false;
+            try { return TerminateProcess(h, 1); } finally { CloseHandle(h); }
         }
 
         /// Pencereyi küçültür; öndeyse Windows önceki programa döner.
@@ -441,6 +471,7 @@ namespace Wymcmd
 
         [DllImport("ntdll.dll")] static extern int NtQuerySystemInformation(int sinif, IntPtr b, int boy, out int gerek);
         [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int sinif, IntPtr b, int boy, out int gerek);
+        [DllImport("kernel32.dll")] static extern bool IsProcessCritical(IntPtr h, out bool kritik);
         [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr h, int kod);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int erisim, bool miras, int pid);
         [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long basla, out long bitis, out long cekirdek, out long kullanici);

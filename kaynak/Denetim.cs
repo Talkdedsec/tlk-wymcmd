@@ -383,6 +383,7 @@ namespace Wymcmd
 
         public void Yaz()
         {
+            if (!Kayit.Yazma) return;
             try { Directory.CreateDirectory(Kayit.Klasor); Kayit.Yerine(Dosya, new JavaScriptSerializer().Serialize(this)); }
             catch (Exception e) { Kayit.Hata("ayar", e); }
         }

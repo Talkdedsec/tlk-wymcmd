@@ -160,6 +160,82 @@ namespace Wymcmd
             Esit("hizmet", o.Tur); Esit("Birinci, İkinci", o.Baslik); Esit("A,B", o.HizmetAd);
         }
 
+        static Olay GorevZinciri(double dakika, string kanit)
+        {
+            var eski = Cozucu.GorevAra; string sorulan = "";
+            Cozucu.GorevAra = delegate(Surec s, out string k) { sorulan = s.Ad; k = kanit; return "\\Firma\\Guncelle"; };
+            var h = Cozucu.Hizmetler; Cozucu.Hizmetler = p => p == 2 ? L("Schedule", "Görev Zamanlayıcı") : L();
+            try
+            {
+                var t = DateTime.Now;
+                var svc = new Surec { Pid = 2, Ad = "svchost.exe", Ust = new Surec { Pid = 1, Ad = "services.exe" } };
+                var p1 = new Surec { Pid = 3, Ad = "guncelle.exe", Yol = "C:\\f\\guncelle.exe", Basla = t.AddMinutes(-dakika), Ust = svc };
+                var p2 = new Surec { Pid = 4, Ad = "yardimci.exe", Yol = "C:\\f\\yardimci.exe", Basla = t, Ust = p1 };
+                var o = new Olay { Surec = new Surec { Pid = 5, Ad = "cmd.exe", Komut = "cmd.exe /c dir", Basla = t, Ust = p2 } };
+                Cozucu.Coz(o);
+                Esit("guncelle.exe", sorulan);
+                return o;
+            }
+            finally { Cozucu.GorevAra = eski; Cozucu.Hizmetler = h; }
+        }
+        static void Test_Coz_GorevinActigiProgram()
+        {
+            var o = GorevZinciri(0.1, "numara");
+            Esit("gorev", o.Tur); Esit("\\Firma\\Guncelle", o.GorevYol); Esit("Guncelle", o.Baslik); Esit("C:\\f\\yardimci.exe", o.Dosya); Dogru(o.Zincir[o.SebepNo].StartsWith("svchost"), "asıl açan yanlış");
+            o = GorevZinciri(90, "numara"); // saatler önce başlamış program
+            Esit("program", o.Tur); Esit("", o.GorevYol); Esit("\\Firma\\Guncelle", o.BaslatanGorev);
+            o = GorevZinciri(0.1, ""); // yalnız tahmin
+            Esit("program", o.Tur); Esit("", o.BaslatanGorev);
+        }
+        static void Test_KomutAnahtari()
+        {
+            Func<string, string> k = x => new Olay { Tur = "program", Dosya = "C:\\a.exe", Komut = x }.KomutAnahtari;
+            Esit(k("cmd /c x.bat 1234567"), k("CMD /c x.bat 7654321"));
+            Esit(k("cmd /c 3f2504e0-4f89-11d3-9a0c-0305e82c3301.cmd"), k("cmd /c aa2504e0-4f89-11d3-9a0c-0305e82c3302.cmd"));
+            Dogru(k("cmd /c yedek1.bat") != k("cmd /c yedek2.bat"), "ayrı dosyalar karıştı");
+            Dogru(k("cmd /c deadbeefdeadbeef") != k("cmd /c facadefacade"), "sayısız sözcükler karıştı");
+        }
+        static void Test_Kalacaklar_SeyrekGelenKalir()
+        {
+            var l = new List<string> { "seyrek", "seyrek" }; for (int i = 0; i < 9000; i++) l.Add("sik");
+            var k = Kayit.Kalacaklar(l, 4500);
+            Esit(4500, k.Count(x => x)); Dogru(k[0] && k[1] && k[9001] && !k[2], "yanlış kayıt silindi");
+            Esit(10, Kayit.Kalacaklar(Enumerable.Range(0, 50).Select(i => "a" + i).ToList(), 10).Count(x => x));
+        }
+        static void Test_Kirp_SeyrekGeleniSaklar()
+        {
+            Kayit.Klasor = Yer();
+            string d = Path.Combine(Kayit.Klasor, "pencereler.jsonl");
+            File.WriteAllLines(d, new[] { Kayit.Metin(new Olay { Tur = "program", Baslik = "Seyrek", Komut = "s" }), "yarım {" }.Concat(Enumerable.Range(0, 5100).Select(i => Kayit.Metin(new Olay { Tur = "program", Baslik = "Sık", Komut = "k" + i }))));
+            var l = Kayit.Oku();
+            Esit(4500, l.Count); Esit("Seyrek", l[0].Baslik); Esit("k5099", l[4499].Komut); Esit(4500, Kayit.Oku().Count);
+        }
+        static void Test_Gunluk_TaraSuredeBirakir()
+        {
+            int n = 0;
+            var s = Stopwatch.StartNew();
+            Dogru(!Gunluk.Tara("System", "*", 0.5, e => { n++; Thread.Sleep(200); return true; }), "süre dolmadı");
+            int o = n; Dogru(s.Elapsed.TotalSeconds < 2 && n > 0, "geç bıraktı");
+            Thread.Sleep(500); Esit(o, n);
+            n = 0; Dogru(Gunluk.Tara("System", "*", 10, e => ++n < 3), "erken bitti"); Esit(3, n);
+            bool hata = false; try { Gunluk.Tara("Boyle-Bir-Gunluk-Yok", "*", 5, e => true); } catch (Exception) { hata = true; } Dogru(hata, "olmayan günlük");
+        }
+        static void Test_Izler_PowerShellParcalari()
+        {
+            var t = new DateTime(2026, 1, 1);
+            var l = Izler.Parcala(new List<Iz> { new Iz { Pid = 5, Zaman = t.AddSeconds(9), Parca = "B", Komut = "ikinci" }, new Iz { Pid = 5, Zaman = t.AddSeconds(1), Parca = "A", Komut = "son" }, new Iz { Pid = 5, Zaman = t, Parca = "A", Komut = "ilk" } });
+            Esit("ikinci,ilk", string.Join(",", l.Select(x => x.Komut)));
+        }
+        static void Test_Kaldirma_BaskasininDosyasiKalir()
+        {
+            string y = Yer(), kendi = Path.Combine(y, "a"), karisik = Path.Combine(y, "b");
+            foreach (var k in new[] { kendi, karisik }) { Directory.CreateDirectory(Path.Combine(k, "yedek")); File.WriteAllText(Path.Combine(k, "pencereler.jsonl"), "x"); File.WriteAllText(Path.Combine(k, "yedek", "g.xml"), "x"); }
+            File.WriteAllText(Path.Combine(karisik, "benim.txt"), "x");
+            var kalan = new List<string>();
+            Kaldirma.Temizle(kendi, kalan); Kaldirma.Temizle(karisik, kalan); Kaldirma.Temizle(Path.Combine(y, "yok"), kalan);
+            Esit(0, kalan.Count); Dogru(!Directory.Exists(kendi), "klasör kaldı"); Esit("benim.txt", string.Join(",", Directory.GetFileSystemEntries(karisik).Select(Path.GetFileName)));
+        }
+
         static void Test_GunlukSec_NumaraVeSaat()
         {
             var t = new DateTime(2026, 12, 1, 10, 0, 0);
@@ -325,9 +401,9 @@ namespace Wymcmd
         static void Test_Kayit_KirpEnYenileriBirakir()
         {
             Kayit.Klasor = Yer();
-            File.WriteAllLines(Path.Combine(Kayit.Klasor, "pencereler.jsonl"), Enumerable.Range(0, 2100).Select(i => Kayit.Metin(new Olay { Komut = "k" + i })));
+            File.WriteAllLines(Path.Combine(Kayit.Klasor, "pencereler.jsonl"), Enumerable.Range(0, 5100).Select(i => Kayit.Metin(new Olay { Komut = "k" + i })));
             var l = Kayit.Oku();
-            Esit(2000, l.Count); Esit("k100", l[0].Komut); Esit(2000, Kayit.Oku().Count);
+            Esit(4500, l.Count); Esit("k600", l[0].Komut); Esit(4500, Kayit.Oku().Count);
             Esit(1, Directory.GetFiles(Kayit.Klasor).Length);
         }
         static void Test_Nobetci_AcilisKapanisBirlesir()
@@ -440,11 +516,14 @@ namespace Wymcmd
         static void Test_Sonlandirma_Kurali()
         {
             var o = new Olay { Tur = "program", Dosya = "C:\\a.exe" };
-            var a = new Ayar { Uzman = true }; a.Sonlanan.Add(o.Anahtar);
+            o.Komut = "cmd /c yedek1.bat"; o.Ne = "cmd.exe";
+            var a = new Ayar { Uzman = true }; a.Sonlanan.Add(o.KomutAnahtari);
+            Dogru(!Ana.Sonlanir(a, new Olay { Tur = "program", Dosya = "C:\\a.exe", Komut = "cmd /c yedek2.bat", Ne = "cmd.exe" }), "açanın başka komutunu kapattı");
+            Dogru(!Ana.Sonlanir(a, new Olay { Tur = "program", Dosya = "C:\\a.exe", Komut = o.Komut, Ne = "msiexec.exe" }), "korunanı kapattı");
             Dogru(Ana.Sonlanir(a, o), "kural işlemedi");
             Dogru(!Ana.Sonlanir(new Ayar { Sonlanan = a.Sonlanan }, o), "uzman modu kapalıyken işledi");
-            Dogru(!Ana.Sonlanir(a, new Olay { Tur = "program", Dosya = "C:\\a.exe", SahipTahmin = true }), "tahminle kapattı");
-            var g = new Olay { Tur = "gorev", GorevTahmin = "\\G" }; a.Sonlanan.Add(g.Anahtar);
+            Dogru(!Ana.Sonlanir(a, new Olay { Tur = "program", Dosya = "C:\\a.exe", Komut = o.Komut, SahipTahmin = true }), "tahminle kapattı");
+            var g = new Olay { Tur = "gorev", GorevTahmin = "\\G" }; a.Sonlanan.Add(g.KomutAnahtari);
             Dogru(!Ana.Sonlanir(a, g), "görev tahminiyle kapattı");
         }
         static void Test_Konsol_Secenek()
@@ -463,10 +542,10 @@ namespace Wymcmd
         {
             Kayit.Klasor = Yer();
             string d = Path.Combine(Kayit.Klasor, "pencereler.jsonl");
-            File.WriteAllLines(d, Enumerable.Range(0, 2100).Select(i => Kayit.Metin(new Olay { Komut = "k" + i })));
+            File.WriteAllLines(d, Enumerable.Range(0, 5100).Select(i => Kayit.Metin(new Olay { Komut = "k" + i })));
             long boy = new FileInfo(d).Length;
             Kayit.Yazma = false;
-            try { Esit(2100, Kayit.Oku().Count); } finally { Kayit.Yazma = true; }
+            try { Esit(5100, Kayit.Oku().Count); } finally { Kayit.Yazma = true; }
             Esit(boy, new FileInfo(d).Length);
         }
 
@@ -485,10 +564,10 @@ namespace Wymcmd
                 Dogru(gelen != null, "pencere gelmedi");
                 Thread.Sleep(500);
                 Dogru(z.Icindekiler(gelen.Surec).Count > 0, "ping görülmedi");
-                Dogru(z.Sonlandir(gelen.Surec), "sonlanmadı");
+                Esit(Izleyici.Son.Oldu, z.Sonlandir(gelen.Surec));
                 for (int i = 0; i < 30 && gelen.Bitis == null; i++) Thread.Sleep(100);
                 Dogru(gelen.Bitis != null && (gelen.Bitis.Value - gelen.Zaman).TotalSeconds < 10, "pencere kapanmadı");
-                Dogru(!z.Sonlandir(gelen.Surec), "kapanmışı kapattı");
+                Esit(Izleyici.Son.Olmadi, z.Sonlandir(gelen.Surec));
             }
             finally { z.Durdur(); }
         }
@@ -510,6 +589,28 @@ namespace Wymcmd
             }
             finally { z.Durdur(); }
             return l;
+        }
+        /// Korunan bir adla çalışan (aslında ping olan) program varken pencereye dokunulmaz.
+        static void Gercek_KorunanSonlanmaz()
+        {
+            string yer = Yer(), sahte = Path.Combine(yer, "dism.exe");
+            File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), sahte);
+            var z = new Izleyici(); Olay gelen = null;
+            z.Acildi += o => { if (gelen == null) gelen = o; };
+            z.Baslat();
+            Thread.Sleep(300);
+            try
+            {
+                Process.Start(new ProcessStartInfo("conhost.exe", "cmd /c \"" + sahte + "\" -n 4 127.0.0.1 >nul") { UseShellExecute = true }).Dispose();
+                for (int i = 0; i < 50 && gelen == null; i++) Thread.Sleep(100);
+                Dogru(gelen != null, "pencere gelmedi");
+                Thread.Sleep(500);
+                Esit(Izleyici.Son.Korunuyor, z.Sonlandir(gelen.Surec));
+                Dogru(gelen.Bitis == null, "korunan kapandı");
+                for (int i = 0; i < 60 && gelen.Bitis == null; i++) Thread.Sleep(100);
+                Esit(0, gelen.CikisKodu);
+            }
+            finally { z.Durdur(); }
         }
         static void Gercek_HizliPencereler()
         {
@@ -548,6 +649,11 @@ namespace Wymcmd
                     var o = new Olay { Surec = new Surec { Pid = pid, Ad = "cmd.exe", Komut = "cmd.exe /c ping -n 3 127.0.0.1 >nul", Basla = DateTime.Now, Ust = svc } };
                     Cozucu.Coz(o);
                     Esit("\\" + a, o.GorevYol); Esit("numara", o.Kanit);
+                    // aynı görev, araya bir program girmiş gibi
+                    var ara = new Surec { Pid = pid, Ad = "ara.exe", Basla = DateTime.Now, Ust = svc };
+                    o = new Olay { Surec = new Surec { Pid = 1, Ad = "cmd.exe", Komut = "cmd.exe /c dir", Basla = DateTime.Now, Ust = ara } };
+                    Cozucu.Coz(o);
+                    Esit("gorev", o.Tur); Esit("\\" + a, o.GorevYol);
                 }
                 Gorev.Yap("gizle", "\\WymTestA");
                 Dogru(Gorev.Hal("\\WymTestA").Penceresiz, "penceresiz olmadı");

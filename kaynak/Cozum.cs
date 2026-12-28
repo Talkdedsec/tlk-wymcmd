@@ -103,7 +103,7 @@ namespace Wymcmd
                 case "bilinmiyor": neden = T("Açan program, wymcmd göremeden kapanmış. Aşağıdakilerle sonraki gelişinde bulunabilir."); break;
                 default: neden = T("{0} arka planda bir komut çalıştırıyor, komut bitince pencere kapanıyor.", Yazim.Baslik(o)); break;
             }
-            if (o.SahipTahmin) neden += " " + T("Aynı anda birden çok pencere açıldı, bu pencerenin sahibi tahmin edildi.");
+            if (o.SahipTahmin) neden += " " + T("Pencerenin kime ait olduğu Windows'tan öğrenilemedi, tahmin edildi.");
             if (o.Surec != null && o.Bitis == null && o.Sure == null)
                 Sonuc("\uE768", "Yazi", T("Şu an açık"), neden);
             else if (Sonuclar.Hata(o))

@@ -38,7 +38,9 @@ namespace Wymcmd
         public int Pid { get; set; }
         /// Pencereyi açan, kendisi ekranda görünmeyen betiğin komutu (wscript, pythonw gibi)
         public string Betik { get; set; }
-        /// Aynı anda birkaç pencere açıldı, hangisinin sahibi olduğu tahmin edildi
+        /// Uzun süredir açık olan programı ilk başlatan görev (pencereyi o an görev açtırmış sayılmaz)
+        public string BaslatanGorev { get; set; }
+        /// Pencerenin sahibi Windows'tan öğrenilemedi, tahmin edildi
         public bool SahipTahmin { get; set; }
         /// "Gelince sonlandır" kuralı ya da kullanıcı kapattı
         public bool Sonlandirildi { get; set; }
@@ -55,9 +57,13 @@ namespace Wymcmd
         public List<string> Uyari { get; set; }
         [ScriptIgnore] public bool Yazildi;
 
-        public Olay() { Ne = Komut = Kim = Oneri = Dosya = Tur = Baslik = GorevYol = Imza = BaslangicYer = GorevTahmin = Kanit = HizmetAd = Betik = ""; SebepNo = -1; Uyari = new List<string>(); Zincir = new List<string>(); Icinde = new List<string>(); }
+        public Olay() { BaslatanGorev = ""; Ne = Komut = Kim = Oneri = Dosya = Tur = Baslik = GorevYol = Imza = BaslangicYer = GorevTahmin = Kanit = HizmetAd = Betik = ""; SebepNo = -1; Uyari = new List<string>(); Zincir = new List<string>(); Icinde = new List<string>(); }
         /// Aynı açanı tanımak için; ekrandaki addan ve dilden bağımsızdır.
         [ScriptIgnore] public string Anahtar { get { return Tur + "|" + Kimlik.ToLowerInvariant(); } }
+
+        /// "Gelince sonlandır" açanın her penceresine değil, yalnız bu komuta uygulanır. Her seferinde değişen uzun sayılar önemsenmez.
+        [ScriptIgnore]
+        public string KomutAnahtari { get { return Anahtar + "\n" + Regex.Replace(Komut.Trim().ToLowerInvariant(), @"\b(?=[0-9a-f-]*\d)[0-9a-f]{8,}(-[0-9a-f]{4,})*\b|\d{5,}", "#"); } }
 
         /// Komut satırında kaydı göstermek için kısa numara; kaydedilip okununca değişmez.
         [ScriptIgnore]
@@ -70,6 +76,16 @@ namespace Wymcmd
             }
         }
 
+        /// Uzun listede aynı ad binlerce kez hesaplanmasın.
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> saklanan = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
+        static string Sakla(string tur, string s, Func<string, string> yap)
+        {
+            string v;
+            if (saklanan.TryGetValue(tur + s, out v)) return v;
+            if (saklanan.Count > 5000) saklanan.Clear();
+            return saklanan[tur + s] = yap(s);
+        }
+
         string Kimlik
         {
             get
@@ -80,8 +96,8 @@ namespace Wymcmd
                     case "hizmet": return HizmetAd != "" ? HizmetAd : Baslik;
                     case "baslangic": return BaslangicYer + "|" + Baslik;
                     // "app-1.2.3" gibi klasörler her güncellemede değişir
-                    case "program": return Dosya != "" ? Regex.Replace(Dosya, @"\d+(\.\d+)+", "#") : Baslik;
-                    case "kullanici": case "wmi": case "bilinmiyor": return Cozucu.IsAdi(Betik != "" ? Betik : Komut);
+                    case "program": return Dosya != "" ? Sakla("p", Dosya, x => Regex.Replace(x, @"\d+(\.\d+)+", "#")) : Baslik;
+                    case "kullanici": case "wmi": case "bilinmiyor": return Sakla("k", Betik != "" ? Betik : Komut, Cozucu.IsAdi);
                     default: return Baslik;
                 }
             }
@@ -101,6 +117,8 @@ namespace Wymcmd
 
         // Testler bilgisayarın kendi hizmetleri ve başlangıç kayıtları yerine örnek verebilsin
         public static Func<int, List<KeyValuePair<string, string>>> Hizmetler = HizmetOku;
+        public delegate string GorevArama(Surec s, out string kanit);
+        public static GorevArama GorevAra = GorevBul;
         public static Func<List<Olay>> Baslangic = () => Adaylar.Baslangiclar(true);
         public static Func<List<KeyValuePair<string, string>>> Abonelikler = AbonelikOku;
 
@@ -181,7 +199,7 @@ namespace Wymcmd
                 bool gorev = Izleyici.Es(sebep.Ad, "taskeng.exe") || h.Exists(x => Izleyici.Es(x.Key, "Schedule"));
                 if (gorev)
                 {
-                    g = GorevBul(cocuk, out kanit);
+                    g = GorevAra(cocuk, out kanit);
                     if (g == "" && h.Count > 1) gorev = false; // aynı süreçte başka hizmetler de var, görev olduğu söylenemez
                 }
                 if (gorev)
@@ -218,7 +236,26 @@ namespace Wymcmd
                     o.Baslik = "Deneme penceresi";
                     o.Uyari.Clear();
                 }
+                else DolayliGorev(o, s, sebep);
             }
+        }
+
+        /// Görev > program > siyah pencere: programı başlatan görev kanıtlanabiliyorsa asıl açan odur.
+        static void DolayliGorev(Olay o, Surec s, Surec program)
+        {
+            var ilk = program;
+            while (ilk.Ust != null && !Izleyici.Es(ilk.Ust.Ad, "svchost.exe") && !Izleyici.Es(ilk.Ust.Ad, "taskeng.exe")) ilk = ilk.Ust;
+            if (ilk.Ust == null || o.SahipTahmin) return;
+            if (!Izleyici.Es(ilk.Ust.Ad, "taskeng.exe") && !Hizmetler(ilk.Ust.Pid).Exists(x => Izleyici.Es(x.Key, "Schedule"))) return;
+            string kanit, g = GorevAra(ilk, out kanit);
+            if (kanit == "" || string.IsNullOrEmpty(g)) return;
+            // görev programı saatler önce açtıysa pencere artık görevin değil programın işidir
+            if (ilk.Basla == DateTime.MinValue || (s.Basla - ilk.Basla).TotalMinutes > 2) { o.BaslatanGorev = g; return; }
+            o.Tur = "gorev";
+            o.Kanit = kanit;
+            o.GorevYol = g;
+            o.Baslik = g.Substring(g.LastIndexOf('\\') + 1);
+            o.SebepNo = Sira(s, ilk.Ust);
         }
 
         static void HizmetYaz(Olay o, List<KeyValuePair<string, string>> h, Surec s)

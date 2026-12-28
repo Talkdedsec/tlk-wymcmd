@@ -234,6 +234,7 @@ namespace Wymcmd
             Alan(T("Bitiş"), o.CikisKodu == null ? "" : Kod(o.CikisKodu) + ", " + Sonuclar.Kod(o.CikisKodu.Value));
             Alan(T("Görevin yeri"), o.GorevYol);
             Alan(T("Tahmin"), o.GorevTahmin);
+            Alan(T("Programı başlatan"), o.BaslatanGorev == "" ? "" : T("görev: {0}", o.BaslatanGorev));
             Alan(T("Nasıl bilindi"), Yazim.KanitYazi(o));
             Alan(T("Dosya"), o.Dosya);
             Alan("SHA-256", Denetim.Ozet(o.Dosya));
@@ -283,7 +284,8 @@ namespace Wymcmd
                     t.Wait();
                     if (bul != null && !Gecer(o, bul)) return;
                     acik.Add(o);
-                    if (bitir && !o.SahipTahmin) o.Sonlandirildi = z.Sonlandir(o.Surec);
+                    var son1 = bitir && !o.SahipTahmin ? z.Sonlandir(o.Surec) : Izleyici.Son.Olmadi;
+                    o.Sonlandirildi = son1 == Izleyici.Son.Oldu;
                     // çok hızlı kapanan pencerenin "kapandı" haberi "açıldı"dan önce gelmiş olabilir
                     Action son = () => { if (o.Bitis != null) kapandi(o); };
                     if (json) { son(); return; }
@@ -291,7 +293,8 @@ namespace Wymcmd
                     Yaz("        " + Satir(o.Komut));
                     foreach (var u in o.Uyari) Yaz("      ! " + T(u), ConsoleColor.Yellow);
                     if (o.Sonlandirildi) Yaz("        " + T("sonlandırıldı"), ConsoleColor.Yellow);
-                    else if (bitir && o.SahipTahmin) Yaz("        " + T("sonlandırılmadı: aynı anda birkaç pencere açıldı, hangisinin olduğu kesin değil"), ConsoleColor.Yellow);
+                    else if (bitir && o.SahipTahmin) Yaz("        " + T("sonlandırılmadı: pencerenin kime ait olduğu kesin değil"), ConsoleColor.Yellow);
+                    else if (son1 == Izleyici.Son.Korunuyor) Yaz("        " + T("sonlandırılmadı: içinde Windows'un ya da bir kurulumun işi çalışıyor"), ConsoleColor.Yellow);
                     else if (bitir && o.Bitis == null) Yaz("        " + T("sonlandırılamadı"), ConsoleColor.Yellow);
                     son();
                 });
@@ -315,6 +318,7 @@ namespace Wymcmd
         static string Aciklama(string kaynak, string durum)
         {
             if (durum == Izler.Acik) return T("okunabiliyor");
+            if (durum == Izler.Yavas) return T("kayıt çok büyük, 5 saniyede bakılamadı; history yine de dener");
             if (durum == Izler.Yonetici) return T("okumak için yönetici olarak aç");
             switch (kaynak)
             {
@@ -344,10 +348,13 @@ namespace Wymcmd
             var ist = secilen == null ? Izler.Kaynaklar : secilen.Split(',');
             foreach (var k in ist) if (!Izler.Kaynaklar.Contains(k)) throw new YanlisKullanim(T("Kaynak şunlardan biri olmalı: {0}", string.Join(", ", Izler.Kaynaklar)));
             var hal = ist.ToDictionary(k => k, k => Izler.Durum(k));
-            var acik = ist.Where(k => hal[k] == Izler.Acik).ToList();
-            foreach (var k in ist) if (hal[k] != Izler.Acik) Yanlis(k + ": " + Aciklama(k, hal[k]));
+            var acik = ist.Where(k => hal[k] == Izler.Acik || hal[k] == Izler.Yavas).ToList();
+            foreach (var k in ist) if (!acik.Contains(k)) Yanlis(k + ": " + Aciklama(k, hal[k]));
             if (acik.Count == 0) return hal.ContainsValue(Izler.Yonetici) ? YoneticiGerek : KaynakKapali;
-            var l = Izler.Bul(acik, TimeSpan.FromDays(gun), hepsi).Where(x => bul == null || (x.Program + "\n" + x.Komut + "\n" + x.UstAd + "\n" + x.UstKomut + "\n" + x.Gorev).IndexOf(bul, StringComparison.OrdinalIgnoreCase) >= 0).Take(n).ToList();
+            var yarim = new List<string>();
+            var bulunan = Izler.Bul(acik, TimeSpan.FromDays(gun), hepsi, yarim);
+            foreach (var k in yarim) Yanlis(k + ": " + T("kayıt çok büyük, yalnız en yeni bölümü okunabildi"));
+            var l = bulunan.Where(x => bul == null || (x.Program + "\n" + x.Komut + "\n" + x.UstAd + "\n" + x.UstKomut + "\n" + x.Gorev).IndexOf(bul, StringComparison.OrdinalIgnoreCase) >= 0).Take(n).ToList();
             if (json)
             {
                 Nesne(l.ConvertAll(x => new Dictionary<string, object> { { "time", Disa.Saat(x.Zaman) }, { "source", x.Kaynak }, { "program", x.Program }, { "command", x.Komut }, { "pid", x.Pid }, { "parentPid", x.UstPid }, { "parent", x.UstAd }, { "parentCommand", x.UstKomut }, { "task", x.Gorev }, { "user", x.Kullanici }, { "exitCode", x.Kod } }));

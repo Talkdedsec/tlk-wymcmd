@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/banner.png" alt="wymcmd: Siyah pencereyi kim açtı?" width="920"></p>
+﻿<p align="center"><img src="docs/img/banner.png" alt="wymcmd: Siyah pencereyi kim açtı?" width="920"></p>
 
 # wymcmd
 
@@ -43,7 +43,7 @@ Ayarlar > **Kayıtları dışa aktar**, ya da ekranı açmadan:
 
 ### Teknik kullanıcılar için
 
-**Uzman modu** (ayarlarda, kapalı gelir) işlem numarasını, bitiş kodunu, dosyanın SHA-256 özetini, tam zinciri ve **JSON kopyala** düğmesini ekler. Bir programı o an ya da her geldiğinde sonlandırabilir. Bu kural önce onay ister, yalnız wymcmd açıkken işler ve tahminle hiç çalışmaz.
+**Uzman modu** (ayarlarda, kapalı gelir) işlem numarasını, bitiş kodunu, dosyanın SHA-256 özetini, tam zinciri ve **JSON kopyala** düğmesini ekler. Bir programı o an ya da aynı açan aynı komutu her çalıştırdığında sonlandırabilir. Bu kural önce onay ister, yalnız wymcmd açıkken işler ve tahminle hiç çalışmaz. Windows'un kendi işlemleri, kurulumlar ve disk araçları hiç sonlandırılmaz.
 
 **`wymcmd-cli.exe`** ayrı komut satırı sürümüdür. Tek başına çalışır, aynı kayıtları okur:
 
@@ -70,6 +70,16 @@ Ayarlar > **Kayıtları dışa aktar**, ya da ekranı açmadan:
 
 Ayarlar > **Kapalıyken çalışan görevlere bak**, Windows'un görev geçmişindeki son 7 günü okur. Bu geçmiş çoğu bilgisayarda kapalıdır; wymcmd açmayı önerir, bir kez yönetici onayı ister.
 
+## Kaldırma
+
+Ayarlar > **wymcmd'yi kaldır**, ya da ekranı açmadan:
+
+```powershell
+.\wymcmd.exe --uninstall
+```
+
+Nöbetçiyi durdurur; dosyalarını, Windows ile başlama kayıtlarını, bütün pencere kayıtlarını ve ayarları siler. Sonra `wymcmd.exe` dosyasını sen silersin. Penceresiz yaptığın görevler öyle çalışmaya devam eder; eski hâline döndüreceksen önce onu yap.
+
 ## v1'den geliyorsan
 
 v2 aynı işi yapan ayrı bir program, v1'in üstüne kurulmaz ve kayıtlarını almaz. v1'i kaldırmak için kendi komutunu kullan: `wymcmd uninstall --purge`.
@@ -95,9 +105,11 @@ Kayıtlar bilgisayarında kalır, internete gönderilmez. "İnternette ara" ders
 - Yalnız program ya da nöbetçi çalışırken gelen pencereleri yakalar.
 - Birkaç milisaniyede kapanan pencere kaydedilir, ama açanı bilinmeyebilir.
 - Açık bir Terminal'e yeni sekme olarak gelenleri saymaz.
+- En çok 5.000 kayıt tutar. Dolunca önce en sık gelenlerin eskileri silinir; her açanın son 20 kaydı kalır.
+- Pencerenin kime ait olduğu Windows'tan öğrenilemezse sahibi tahmin edilir ve tahmin olduğu yazılır.
 - 64 bit Windows 11'de denendi. Windows 10'da, yönetici izniyle çalışan programların ve hizmetlerin açtığı pencerelerde denenmedi.
-- Sonlandırma genelde anında olur; Windows Terminal'de pencerenin kimin olduğu kesinleşene kadar birkaç saniye sürebilir.
-- Güvenlik günlüğü ve Sysmon okuma yalnız örnek kayıtlarla denendi, bunların açık olduğu bir bilgisayarda denenmedi. `history` başlatılan programları listeler, görülen pencereleri değil.
+- Sonlandırma genelde anında olur; Windows Terminal'de pencerenin kimin olduğu öğrenilene kadar birkaç saniye sürebilir. Tahmin edilen hiç sonlandırılmaz.
+- Güvenlik günlüğü ve Sysmon okuma yalnız örnek kayıtlarla denendi, bunların açık olduğu bir bilgisayarda denenmedi. `history` başlatılan programları listeler, görülen pencereleri değil. Çok büyük günlükte en yeni bölümü okur ve bunu yazar.
 - Virüs programı değildir; şüpheli komut işareti yalnız uyarıdır.
 
 ## Lisans

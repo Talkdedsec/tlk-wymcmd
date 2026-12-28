@@ -61,7 +61,7 @@ namespace Wymcmd
             return new Dictionary<string, object>
             {
                 { "id", o.Kimlik6 }, { "time", Saat(o.Zaman) }, { "type", Tur(o) }, { "opener", Yazim.Baslik(o) }, { "command", o.Komut }, { "decoded", Denetim.Acilmis(o.Komut) }, { "seconds", o.Sure },
-                { "exitCode", o.CikisKodu }, { "pid", o.Pid }, { "task", o.GorevYol }, { "taskGuess", o.GorevTahmin }, { "taskEvidence", Kanit(o.Kanit) }, { "ownerIsGuess", o.SahipTahmin }, { "service", o.HizmetAd }, { "script", o.Betik },
+                { "exitCode", o.CikisKodu }, { "pid", o.Pid }, { "task", o.GorevYol }, { "taskGuess", o.GorevTahmin }, { "taskEvidence", Kanit(o.Kanit) }, { "ownerIsGuess", o.SahipTahmin }, { "programStartedByTask", o.BaslatanGorev }, { "service", o.HizmetAd }, { "script", o.Betik },
                 { "file", o.Dosya }, { "signature", Yazim.Imza(o.Imza) }, { "warnings", o.Uyari.ConvertAll(x => Dil.T(x)) }, { "chain", o.Zincir }, { "inside", o.Icinde }, { "ended", o.Sonlandirildi }, { "recorder", o.Nobetci }, { "fromLog", o.Gecmis }
             };
         }

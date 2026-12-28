@@ -12,7 +12,7 @@ namespace Wymcmd
         /// Ekrandaki ad. Program, görev ve hizmet adları olduğu gibi kalır; bizim verdiğimiz adlar seçili dilde yazılır.
         public static string Baslik(Olay o)
         {
-            string ad = Cozucu.IsAdi(o.Betik != "" ? o.Betik : o.Komut);
+            string ad = o.Tur == "wmi" || o.Tur == "kullanici" || o.Tur == "bilinmiyor" ? Cozucu.IsAdi(o.Betik != "" ? o.Betik : o.Komut) : "";
             ad = ad.Substring(ad.LastIndexOf('\\') + 1);
             if (o.Tur == "wmi" && o.Baslik == "Windows yönetim altyapısı") return T("Windows'a çalıştırtılan: {0}", ad);
             if (o.Tur == "kullanici") return T("Masaüstünden açılan: {0}", ad);

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -24,9 +25,16 @@ namespace Wymcmd
             get
             {
                 using (var k = Registry.CurrentUser.OpenSubKey(Run)) if (k == null || k.GetValue(KayitAdi) == null) return false;
-                using (var k = Registry.CurrentUser.OpenSubKey(Onay)) { var b = k == null ? null : k.GetValue(KayitAdi) as byte[]; return b == null || b.Length == 0 || (b[0] & 1) == 0; }
+                return Onayli(KayitAdi);
             }
         }
+
+        /// Görev Yöneticisi'nin "Devre dışı bırak" işareti yoksa true.
+        public static bool Onayli(string ad)
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(Onay)) { var b = k == null ? null : k.GetValue(ad) as byte[]; return b == null || b.Length == 0 || (b[0] & 1) == 0; }
+        }
+        public static void OnayiSil(string ad) { using (var k = Registry.CurrentUser.OpenSubKey(Onay, true)) if (k != null) k.DeleteValue(ad, false); }
 
         static bool Calisiyor { get { Mutex m; if (!Mutex.TryOpenExisting(Program.Ad + ".Nobetci", out m)) return false; m.Dispose(); return true; } }
 
@@ -43,7 +51,7 @@ namespace Wymcmd
                 Directory.CreateDirectory(Klasor);
                 File.WriteAllBytes(Exe, Gomulu());
                 File.WriteAllText(Exe + ".config", Ayar);
-                using (var k = Registry.CurrentUser.OpenSubKey(Onay, true)) if (k != null) k.DeleteValue(KayitAdi, false);
+                OnayiSil(KayitAdi);
                 using (var k = Registry.CurrentUser.CreateSubKey(Run)) k.SetValue(KayitAdi, "\"" + Exe + "\"");
                 Baslat();
                 return true;
@@ -59,7 +67,7 @@ namespace Wymcmd
             try
             {
                 using (var k = Registry.CurrentUser.OpenSubKey(Run, true)) if (k != null) k.DeleteValue(KayitAdi, false);
-                using (var k = Registry.CurrentUser.OpenSubKey(Onay, true)) if (k != null) k.DeleteValue(KayitAdi, false);
+                OnayiSil(KayitAdi);
                 Durdur();
                 File.Delete(Exe);
                 File.Delete(Exe + ".config");
@@ -104,8 +112,60 @@ namespace Wymcmd
         }
     }
 
+    /// wymcmd'nin bilgisayarda bıraktığı her şeyi siler. Yalnız kendi dosyalarını adıyla siler; klasörde başka dosya varsa ona ve klasöre dokunmaz.
+    static class Kaldirma
+    {
+        static readonly string[] Bilinen = { "pencereler.jsonl", "pencereler.jsonl.yeni", "alinan.jsonl", "ayarlar.json", "ayarlar.json.yeni", "sure.txt", "hata.txt" };
+
+        /// Silinemeyenleri döndürür; boşsa her şey gitmiştir.
+        public static List<string> Yap()
+        {
+            var kalan = new List<string>();
+            string kayit = Kayit.Klasor;
+            if (!NobetciKur.Kapat()) kalan.Add(NobetciKur.Klasor);
+            Kayit.Yazma = false; // bundan sonra hiçbir şey yeniden yazılmasın
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) if (k != null) k.DeleteValue(Program.Ad, false);
+                NobetciKur.OnayiSil(Program.Ad);
+            }
+            catch (Exception) { kalan.Add(@"HKCU\...\Run\" + Program.Ad); }
+            foreach (var y in new[] { kayit, NobetciKur.Kayitlar, Path.Combine(NobetciKur.Klasor, "ana-kayitlar") }) Temizle(y, kalan);
+            BosSil(NobetciKur.Klasor);
+            return kalan;
+        }
+
+        public static void Temizle(string yer, List<string> kalan)
+        {
+            if (!Directory.Exists(yer)) return;
+            var l = Bilinen.Select(x => Path.Combine(yer, x)).Where(File.Exists).ToList();
+            string yedek = Path.Combine(yer, "yedek");
+            if (Directory.Exists(yedek)) l.AddRange(Directory.GetFiles(yedek, "*.xml"));
+            foreach (var f in l) try { File.Delete(f); } catch (Exception) { kalan.Add(f); }
+            BosSil(yedek);
+            BosSil(yer);
+        }
+
+        static void BosSil(string yer) { try { if (Directory.Exists(yer) && !Directory.EnumerateFileSystemEntries(yer).Any()) Directory.Delete(yer); } catch (Exception) { } }
+    }
+
     partial class Ana
     {
+        void Kaldir()
+        {
+            izleyici.Durdur();
+            var is1 = new Thread(() =>
+            {
+                var kalan = Kaldirma.Yap();
+                Ekranda(() =>
+                {
+                    Action son = () => { Calistir("explorer.exe", "/select,\"" + Assembly.GetExecutingAssembly().Location + "\""); Cik(); };
+                    if (kalan.Count == 0) son(); else Sor(T("Bazı dosyalar silinemedi"), string.Join("\n", kalan), T("Çıkış"), son);
+                });
+            }) { IsBackground = true };
+            is1.Start();
+        }
+
         Mutex anaMutex;
 
         /// Nöbetçiye "ben buradayım" der; o uyur. Program kapanınca ya da çökünce kilit kendiliğinden bırakılır.

@@ -1,4 +1,4 @@
-# Security
+﻿# Security
 
 Found a way to make wymcmd run something it should not, or change a task the user did not choose? Open a GitHub issue
 with the word "security" in the title, or write to talkdedsec@proton.me. Please include the version and what you did.
@@ -12,7 +12,10 @@ Only when you press the button for it:
 - its own startup entries: "Start with Windows" and the recorder ("Record while closed too")
 - the Windows task history: turn it on
 - a running program: end it, in expert mode or with `wymcmd-cli watch --find <text> --end`. The expert mode rule "End it
-  when it appears" acts by itself after you confirm it once, only while wymcmd is open, and never on a guessed owner
+  when it appears" acts by itself after you confirm it once, only for that opener and that command, only while wymcmd is open, and never on
+  a guessed owner. If a system process, an installer or a disk tool runs inside the window, nothing is ended. That list
+  goes by file name, so a program that takes such a name is left alone too
+- its own files: "Remove wymcmd" deletes its records, settings, recorder and startup entries, and only files it knows by name
 
 It runs without administrator rights. If a task belongs to the system, Windows asks for approval for that one change.
 The elevated copy takes only the name of the task and what to do with it, reads and writes no files, and exits.
