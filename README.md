@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **This is wymcmd v1, and it no longer gets updates.** 0.4.4 is its last version: it keeps working and stays
+> downloadable, but bugs will not be fixed here. Development continues with
+> [wymcmd v2](https://github.com/Talkdedsec/tlk-wymcmd), a new and simpler program that also shows how to stop the window.
+
 <p align="center">
   <img src="docs/img/banner.png" alt="Why My CMD Opened" width="920">
 </p>

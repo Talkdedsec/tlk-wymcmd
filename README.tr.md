@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **Bu, wymcmd v1. Artık güncelleme almıyor.** Son sürümü 0.4.4: çalışmaya devam eder, indirilebilir kalır, ama
+> buradaki hatalar düzeltilmez. Geliştirme [wymcmd v2](https://github.com/Talkdedsec/tlk-wymcmd) ile sürüyor:
+> yeni, daha sade ve pencereyi nasıl durduracağını da söyleyen bir program.
+
 <p align="center">
   <img src="docs/img/banner.png" alt="Why My CMD Opened" width="920">
 </p>
