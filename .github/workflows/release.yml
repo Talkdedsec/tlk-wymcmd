@@ -30,9 +30,9 @@ jobs:
           $file = (Get-Item wymcmd.exe).VersionInfo.FileVersion
           if ($file -ne "$version.0") { throw "tag $version does not match the program version $file" }
           New-Item -ItemType Directory package | Out-Null
-          Copy-Item wymcmd.exe, README.md, README.tr.md, LICENSE, CHANGELOG.md package/
+          Copy-Item wymcmd.exe, wymcmd-cli.exe, README.md, README.tr.md, LICENSE, CHANGELOG.md package/
           Compress-Archive package/* "wymcmd-$version-win-x64.zip"
-          foreach ($f in 'wymcmd.exe', "wymcmd-$version-win-x64.zip") {
+          foreach ($f in 'wymcmd.exe', 'wymcmd-cli.exe', "wymcmd-$version-win-x64.zip") {
             "$((Get-FileHash $f -Algorithm SHA256).Hash)  $f" | Out-File "$f.sha256" -Encoding ascii
           }
 
@@ -41,6 +41,7 @@ jobs:
         with:
           subject-path: |
             wymcmd.exe
+            wymcmd-cli.exe
             wymcmd-*.zip
 
       - name: Release
@@ -50,5 +51,6 @@ jobs:
           draft: false
           files: |
             wymcmd.exe
+            wymcmd-cli.exe
             wymcmd-*.zip
             *.sha256

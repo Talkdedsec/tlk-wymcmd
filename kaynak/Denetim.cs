@@ -58,6 +58,14 @@ namespace Wymcmd
             return s;
         }
 
+        /// Dosyanın SHA-256 özeti; okunamıyorsa boş.
+        public static string Ozet(string yol)
+        {
+            if (string.IsNullOrEmpty(yol)) return "";
+            try { using (var s = new FileStream(yol, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant(); }
+            catch (Exception) { return ""; }
+        }
+
         static string Yayinci(string konu)
         {
             var m = Regex.Match(konu, "CN=(\"([^\"]+)\"|[^,]+)");
@@ -324,8 +332,12 @@ namespace Wymcmd
         public bool ArkaPlanSoylendi { get; set; }
         public List<string> Susturulan { get; set; }
         public List<string> Kucultulen { get; set; }
+        /// Teknik ayrıntılar ve düğmeler
+        public bool Uzman { get; set; }
+        /// Gelince sonlandırılacaklar; yalnız uzman modu açıkken uygulanır
+        public List<string> Sonlanan { get; set; }
         public List<Takip> Takipler { get; set; }
-        public Ayar() { Dil = ""; Bildirim = TamEkrandaSus = true; Susturulan = new List<string>(); Kucultulen = new List<string>(); Takipler = new List<Takip>(); }
+        public Ayar() { Dil = ""; Bildirim = TamEkrandaSus = true; Susturulan = new List<string>(); Kucultulen = new List<string>(); Sonlanan = new List<string>(); Takipler = new List<Takip>(); }
 
         static string Dosya { get { return Path.Combine(Kayit.Klasor, "ayarlar.json"); } }
 

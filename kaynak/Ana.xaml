@@ -125,6 +125,8 @@
                   <Button x:Name="YerDugme" Content="Dosyanın yerini aç" Margin="0,0,8,8"/>
                   <Button x:Name="WebDugme" Content="İnternette ara" Margin="0,0,8,8"/>
                   <Button x:Name="KopyaDugme" Content="Kopyala" Margin="0,0,8,8"/>
+                  <Button x:Name="JsonDugme" Content="JSON kopyala" Margin="0,0,8,8" Visibility="Collapsed"/>
+                  <Button x:Name="BitirDugme" Content="Şimdi sonlandır" Margin="0,0,8,8" Visibility="Collapsed"/>
                 </WrapPanel>
 
                 <Border x:Name="Secenekler" Background="{StaticResource Ust}" CornerRadius="8" Padding="14,5" Margin="0,18,0,0"><StackPanel>
@@ -132,6 +134,10 @@
                   <CheckBox x:Name="SKucult"><StackPanel>
                     <TextBlock Text="Gelince kendiliğinden küçült"/>
                     <TextBlock Text="Pencere görev çubuğuna iner, çalışmayı sürdürür." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
+                  </StackPanel></CheckBox>
+                  <CheckBox x:Name="SSonlandir" Visibility="Collapsed"><StackPanel>
+                    <TextBlock Text="Gelince sonlandır"/>
+                    <TextBlock Text="Pencerenin programı ve onun açtıkları hemen kapatılır, iş yarıda kalır." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
                   </StackPanel></CheckBox>
                 </StackPanel></Border>
 
@@ -185,6 +191,10 @@
             <CheckBox x:Name="ANobetci"><StackPanel>
               <TextBlock Text="Kapalıyken de kaydet"/>
               <TextBlock Text="Küçük bir nöbetçi arkada izler, Windows ile kendisi başlar." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
+            </StackPanel></CheckBox>
+            <CheckBox x:Name="AUzman"><StackPanel>
+              <TextBlock Text="Uzman modu"/>
+              <TextBlock Text="İşlem numarası, dosya özeti, tam zincir ve sonlandırma." Foreground="{StaticResource Soluk}" FontSize="12.5" TextWrapping="Wrap"/>
             </StackPanel></CheckBox>
             <DockPanel Margin="0,6,0,0">
               <TextBlock Text="Dil" VerticalAlignment="Center"/>

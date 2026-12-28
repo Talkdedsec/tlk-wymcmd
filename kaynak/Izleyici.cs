@@ -373,6 +373,29 @@ namespace Wymcmd
             }
         }
 
+        /// Pencerenin programını ve onun açtıklarını sonlandırır. Numara tutulduğu için başka bir programa denk gelmez.
+        public bool Sonlandir(Surec kok)
+        {
+            Tara();
+            lock (kilit)
+            {
+                if (kok == null || kok.Bitis != null || kok.Tutamak == IntPtr.Zero) return false;
+                var l = new List<Surec> { kok };
+                foreach (var s in canli.Values)
+                    for (var u = s.Ust; u != null; u = u.Ust) if (u == kok) { l.Add(s); break; }
+                bool oldu = false;
+                foreach (var s in l)
+                {
+                    if (s.Tutamak == IntPtr.Zero) continue;
+                    IntPtr h = OpenProcess(1, false, s.Pid);
+                    if (h == IntPtr.Zero) continue;
+                    if (TerminateProcess(h, 1) && s == kok) oldu = true;
+                    CloseHandle(h);
+                }
+                return oldu;
+            }
+        }
+
         /// Pencereyi küçültür; öndeyse Windows önceki programa döner.
         public static void Kucult(IntPtr pencere)
         {
@@ -418,6 +441,7 @@ namespace Wymcmd
 
         [DllImport("ntdll.dll")] static extern int NtQuerySystemInformation(int sinif, IntPtr b, int boy, out int gerek);
         [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int sinif, IntPtr b, int boy, out int gerek);
+        [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr h, int kod);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int erisim, bool miras, int pid);
         [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long basla, out long bitis, out long cekirdek, out long kullanici);
         [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr h, out int kod);

@@ -371,7 +371,7 @@ namespace Wymcmd
         {
             var eksik = new List<string>();
             Action<string> bak = s => { s = Regex.Unescape(s); if (!Sozluk.En.ContainsKey(s)) eksik.Add(s); };
-            foreach (var f in Directory.GetFiles(kaynak, "*.cs"))
+            foreach (var f in Directory.GetFiles(kaynak, "*.cs", SearchOption.AllDirectories))
                 foreach (Match m in Regex.Matches(File.ReadAllText(f), "\\bT\\((?:Gruplu \\? )?\"((?:[^\"\\\\]|\\\\.)*)\"(?: : \"((?:[^\"\\\\]|\\\\.)*)\")?"))
                 { bak(m.Groups[1].Value); if (m.Groups[2].Success) bak(m.Groups[2].Value); }
             foreach (var f in new[] { "Ana.xaml", "Bildirim.xaml" })
@@ -391,7 +391,7 @@ namespace Wymcmd
         /// Türkçe harf taşıyan düz metin T(...) dışında kalmamalı.
         static void Test_Dil_SarilmamisMetinYok()
         {
-            foreach (var f in new[] { "Ana.cs", "Cozum.cs", "NobetciKur.cs", "Kontrol.cs" })
+            foreach (var f in new[] { "Ana.cs", "Yazim.cs", "Cozum.cs", "NobetciKur.cs", "Kontrol.cs" })
                 foreach (var s in File.ReadAllLines(Path.Combine(kaynak, f)))
                 {
                     if (Regex.IsMatch(s, @"^\s*//|Kayit\.Hata|TakipBaslat\(|GorevUygula\(|o\.Baslik ==|StartsWith|s == """)) continue;
@@ -410,7 +410,88 @@ namespace Wymcmd
             foreach (var f in new[] { "Stil.xaml", "Ana.xaml", "Bildirim.xaml" }) System.Xml.Linq.XDocument.Parse(Dil.Ekran(File.ReadAllText(Path.Combine(kaynak, f))));
         }
 
+        // ---- uzman modu ve komut satırı ----
+
+        const string OlayBas = "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><TimeCreated SystemTime='2026-01-02T03:04:05.1234567Z'/><Execution ProcessID='77'/></System><EventData>";
+        static void Test_Izler_Coz()
+        {
+            var a = Izler.Coz("security", OlayBas + "<Data Name='SubjectUserName'>PC$</Data><Data Name='NewProcessId'>0x1a4</Data><Data Name='NewProcessName'>C:\\a.exe</Data><Data Name='ProcessId'>0x10</Data><Data Name='CommandLine'>a.exe -x</Data><Data Name='TargetUserName'>-</Data><Data Name='ParentProcessName'>C:\\b.exe</Data></EventData></Event>");
+            Esit(420, a.Pid); Esit(16, a.UstPid); Esit("a.exe -x", a.Komut); Esit("C:\\b.exe", a.UstAd); Esit("PC$", a.Kullanici);
+            Esit(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), new DateTime(a.Zaman.ToUniversalTime().Ticks / 10000000 * 10000000, DateTimeKind.Utc));
+            a = Izler.Coz("sysmon", OlayBas + "<Data Name='ProcessId'>9</Data><Data Name='Image'>C:\\a.exe</Data><Data Name='CommandLine'>a</Data><Data Name='ParentProcessId'>8</Data><Data Name='ParentImage'>C:\\b.exe</Data><Data Name='ParentCommandLine'>b -y</Data></EventData></Event>");
+            Esit(9, a.Pid); Esit(8, a.UstPid); Esit("b -y", a.UstKomut);
+            a = Izler.Coz("powershell", OlayBas + "<Data Name='ScriptBlockText'>dir\n  c:\\</Data><Data Name='Path'></Data></EventData></Event>");
+            Esit(77, a.Pid); Esit("dir c:\\", a.Komut);
+        }
+        static void Test_Izler_Birlestir()
+        {
+            var t = new DateTime(2026, 1, 1);
+            var l = Izler.Birlestir(new List<Iz> {
+                new Iz { Pid = 5, Zaman = t, Kaynak = "security", Program = "a", Komut = "a -x" }, new Iz { Pid = 5, Zaman = t.AddSeconds(1), Kaynak = "task", Program = "a", Gorev = "\\G", Kod = 2 },
+                new Iz { Pid = 5, Zaman = t.AddSeconds(2), Kaynak = "task", Program = "a", Gorev = "\\H" }, new Iz { Pid = 5, Zaman = t.AddHours(1), Kaynak = "sysmon", Program = "b" } });
+            Esit(3, l.Count); Esit("security+task", l[2].Kaynak); Esit("\\G", l[2].Gorev); Esit("a -x", l[2].Komut); Esit(2, l[2].Kod); Esit("sysmon", l[0].Kaynak);
+        }
+        static void Test_Kimlik_OkununcaAyni()
+        {
+            var o = new Olay { Pid = 5, Komut = "a", Zaman = new DateTime(2026, 1, 2, 3, 4, 5).AddTicks(1234567) };
+            string id = o.Kimlik6;
+            Esit(id, Kayit.Coz(new[] { Kayit.Metin(o) })[0].Kimlik6); Esit(6, id.Length);
+        }
+        static void Test_Sonlandirma_Kurali()
+        {
+            var o = new Olay { Tur = "program", Dosya = "C:\\a.exe" };
+            var a = new Ayar { Uzman = true }; a.Sonlanan.Add(o.Anahtar);
+            Dogru(Ana.Sonlanir(a, o), "kural işlemedi");
+            Dogru(!Ana.Sonlanir(new Ayar { Sonlanan = a.Sonlanan }, o), "uzman modu kapalıyken işledi");
+            Dogru(!Ana.Sonlanir(a, new Olay { Tur = "program", Dosya = "C:\\a.exe", SahipTahmin = true }), "tahminle kapattı");
+            var g = new Olay { Tur = "gorev", GorevTahmin = "\\G" }; a.Sonlanan.Add(g.Anahtar);
+            Dogru(!Ana.Sonlanir(a, g), "görev tahminiyle kapattı");
+        }
+        static void Test_Konsol_Secenek()
+        {
+            var s = new Konsol.Secenek(new[] { "list", "--last", "5", "--find=a b", "--json" });
+            Esit("list", s.Sozcuk(0)); Esit(5.0, s.Sayi("--last", 1)); Esit("a b", s.Deger("--find")); s.Bitir(1);
+            foreach (var x in new[] { new[] { "list", "--lst" }, new[] { "list", "fazla" }, new[] { "list", "--last" }, new[] { "list", "--last", "-3" } })
+            {
+                bool hata = false;
+                try { var k = new Konsol.Secenek(x); k.Sayi("--last", 1); k.Bitir(1); } catch (Exception) { hata = true; }
+                Dogru(hata, string.Join(" ", x));
+            }
+            Esit("a·[31mb", Konsol.Temiz("a\u001b[31mb"));
+        }
+        static void Test_Kayit_YazmaKapaliykenKirpmaz()
+        {
+            Kayit.Klasor = Yer();
+            string d = Path.Combine(Kayit.Klasor, "pencereler.jsonl");
+            File.WriteAllLines(d, Enumerable.Range(0, 2100).Select(i => Kayit.Metin(new Olay { Komut = "k" + i })));
+            long boy = new FileInfo(d).Length;
+            Kayit.Yazma = false;
+            try { Esit(2100, Kayit.Oku().Count); } finally { Kayit.Yazma = true; }
+            Esit(boy, new FileInfo(d).Length);
+        }
+
         // ---- gerçek pencere ve görev (yalnız --gercek) ----
+
+        static void Gercek_Sonlandir()
+        {
+            var z = new Izleyici(); Olay gelen = null;
+            z.Acildi += o => { if (gelen == null) gelen = o; };
+            z.Baslat();
+            Thread.Sleep(300);
+            try
+            {
+                Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 30 127.0.0.1 >nul") { UseShellExecute = true }).Dispose();
+                for (int i = 0; i < 50 && gelen == null; i++) Thread.Sleep(100);
+                Dogru(gelen != null, "pencere gelmedi");
+                Thread.Sleep(500);
+                Dogru(z.Icindekiler(gelen.Surec).Count > 0, "ping görülmedi");
+                Dogru(z.Sonlandir(gelen.Surec), "sonlanmadı");
+                for (int i = 0; i < 30 && gelen.Bitis == null; i++) Thread.Sleep(100);
+                Dogru(gelen.Bitis != null && (gelen.Bitis.Value - gelen.Zaman).TotalSeconds < 10, "pencere kapanmadı");
+                Dogru(!z.Sonlandir(gelen.Surec), "kapanmışı kapattı");
+            }
+            finally { z.Durdur(); }
+        }
 
         static List<Olay> Izle(int adim, int beklenen, Action a)
         {

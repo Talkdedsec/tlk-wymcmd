@@ -72,14 +72,21 @@ namespace Wymcmd
         /// Nöbetçi için: pencere açılınca bir, kapanınca bir satır (bilgisayar aniden kapansa da ilki kalır).
         public static bool Satir(string metin) { lock (kilit) { bool oldu = Ekle(Dosya, metin); Sorun = !oldu; return oldu; } }
 
+        /// Başka bir kopya o an yazıyor olsa da okur.
+        public static string[] Satirlar(string dosya)
+        {
+            using (var r = new StreamReader(new FileStream(dosya, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8))
+                return r.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
         /// Dosya çok uzadıysa en yeni 2000 satırı bırakır.
         public static string[] Kirp()
         {
             lock (kilit)
             {
                 if (!File.Exists(Dosya)) return new string[0];
-                var satirlar = File.ReadAllLines(Dosya, Encoding.UTF8);
-                if (satirlar.Length <= EnCok) return satirlar;
+                var satirlar = Satirlar(Dosya);
+                if (satirlar.Length <= EnCok || !Yazma) return satirlar;
                 var kalan = new string[EnCok];
                 Array.Copy(satirlar, satirlar.Length - EnCok, kalan, 0, EnCok);
                 Yerine(Dosya, string.Join(Environment.NewLine, kalan) + Environment.NewLine);

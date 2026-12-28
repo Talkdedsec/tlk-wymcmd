@@ -40,6 +40,8 @@ namespace Wymcmd
         public string Betik { get; set; }
         /// Aynı anda birkaç pencere açıldı, hangisinin sahibi olduğu tahmin edildi
         public bool SahipTahmin { get; set; }
+        /// "Gelince sonlandır" kuralı ya da kullanıcı kapattı
+        public bool Sonlandirildi { get; set; }
         /// Yakalanmadı, Windows'un görev geçmişinden okundu
         public bool Gecmis { get; set; }
         public string Imza { get; set; }
@@ -56,6 +58,17 @@ namespace Wymcmd
         public Olay() { Ne = Komut = Kim = Oneri = Dosya = Tur = Baslik = GorevYol = Imza = BaslangicYer = GorevTahmin = Kanit = HizmetAd = Betik = ""; SebepNo = -1; Uyari = new List<string>(); Zincir = new List<string>(); Icinde = new List<string>(); }
         /// Aynı açanı tanımak için; ekrandaki addan ve dilden bağımsızdır.
         [ScriptIgnore] public string Anahtar { get { return Tur + "|" + Kimlik.ToLowerInvariant(); } }
+
+        /// Komut satırında kaydı göstermek için kısa numara; kaydedilip okununca değişmez.
+        [ScriptIgnore]
+        public string Kimlik6
+        {
+            get
+            {
+                long ms = Zaman.ToUniversalTime().Ticks / TimeSpan.TicksPerMillisecond;
+                using (var h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(Pid + "|" + ms + "|" + Komut)), 0, 3).Replace("-", "").ToLowerInvariant();
+            }
+        }
 
         string Kimlik
         {

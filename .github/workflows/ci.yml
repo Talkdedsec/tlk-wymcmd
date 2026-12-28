@@ -30,3 +30,5 @@ jobs:
           if ($v.ProductName -ne 'wymcmd') { throw "unexpected product name: $($v.ProductName)" }
           if ($v.CompanyName -ne 'Talkdedsec') { throw "unexpected company: $($v.CompanyName)" }
           "$($v.ProductName) $($v.FileVersion)"
+          $c = & .\wymcmd-cli.exe version
+          if ($LASTEXITCODE -or $c -ne "wymcmd $($v.FileVersion -replace '\.0$')") { throw "command line edition: $c" }

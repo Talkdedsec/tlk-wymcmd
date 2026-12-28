@@ -41,6 +41,31 @@ Ayarlar > **Kayıtları dışa aktar**, ya da ekranı açmadan:
 
 `.csv` ve `.json` yazar. Çıkış kodu 0 ise dosya yazılmıştır, 1 ise yazılamamıştır.
 
+### Teknik kullanıcılar için
+
+**Uzman modu** (ayarlarda, kapalı gelir) işlem numarasını, bitiş kodunu, dosyanın SHA-256 özetini, tam zinciri ve **JSON kopyala** düğmesini ekler. Bir programı o an ya da her geldiğinde sonlandırabilir. Bu kural önce onay ister, yalnız wymcmd açıkken işler ve tahminle hiç çalışmaz.
+
+**`wymcmd-cli.exe`** ayrı komut satırı sürümüdür. Tek başına çalışır, aynı kayıtları okur:
+
+```powershell
+.\wymcmd-cli.exe watch
+.\wymcmd-cli.exe why
+.\wymcmd-cli.exe history --days 3 --find yedek
+.\wymcmd-cli.exe openers --json
+```
+
+| Komut | Ne yapar |
+|---|---|
+| `watch` | pencereleri açıldıkça gösterir; `--find`, `--count`, `--for`, eşleşeni sonlandırmak için `--end` |
+| `why [id]` | bir pencere hakkında bilinen her şey |
+| `list`, `openers`, `export` | kayıtlar, tek tek ya da açana göre |
+| `history` | hiçbir şey izlemiyorken başlatılan programlar, Windows kayıtlarından: görev geçmişi, Güvenlik (4688), Sysmon, PowerShell betikleri |
+| `sources` | bu kayıtlardan hangisi okunabiliyor, kapalıysa hangi komutla açılır |
+| `tasks`, `task hide\|restore\|off\|on` | pencere açabilecek görevler ve onları değiştirme |
+| `tree <pid>`, `check` | süreç ağacı ve Komut İstemi'ni etkileyen ayarlar |
+
+`help` ve `version` dışındaki her komut `--json` alır. Çıkış kodları: 0 tamam, 1 hata, 2 yönetici izni gerek, 3 kayıt kapalı, 4 bulunamadı.
+
 ### Hiçbir şey izlemiyorken çalışan görevler
 
 Ayarlar > **Kapalıyken çalışan görevlere bak**, Windows'un görev geçmişindeki son 7 günü okur. Bu geçmiş çoğu bilgisayarda kapalıdır; wymcmd açmayı önerir, bir kez yönetici onayı ister.
@@ -49,7 +74,7 @@ Ayarlar > **Kapalıyken çalışan görevlere bak**, Windows'un görev geçmişi
 
 v2 aynı işi yapan ayrı bir program, v1'in üstüne kurulmaz ve kayıtlarını almaz. v1'i kaldırmak için kendi komutunu kullan: `wymcmd uninstall --purge`.
 
-v1'deki şunlar v2'de yok: geniş komut satırı, Güvenlik günlüğü ve Sysmon'dan geçmiş çıkarma, kara kutu, program kapatan kurallar ve ARM64'e özel sürüm. Bunlara ihtiyacın varsa v1 çalışmaya devam eder, ama güncellenmez.
+v1'deki şunlar v2'de yok: kara kutu, arka plan hizmeti, desenli kurallar, risk puanı ve ARM64'e özel sürüm. Bunlara ihtiyacın varsa v1 çalışmaya devam eder, ama güncellenmez.
 
 ## Kendin derle
 
@@ -71,6 +96,8 @@ Kayıtlar bilgisayarında kalır, internete gönderilmez. "İnternette ara" ders
 - Birkaç milisaniyede kapanan pencere kaydedilir, ama açanı bilinmeyebilir.
 - Açık bir Terminal'e yeni sekme olarak gelenleri saymaz.
 - 64 bit Windows 11'de denendi. Windows 10'da, yönetici izniyle çalışan programların ve hizmetlerin açtığı pencerelerde denenmedi.
+- Sonlandırma genelde anında olur; Windows Terminal'de pencerenin kimin olduğu kesinleşene kadar birkaç saniye sürebilir.
+- Güvenlik günlüğü ve Sysmon okuma yalnız örnek kayıtlarla denendi, bunların açık olduğu bir bilgisayarda denenmedi. `history` başlatılan programları listeler, görülen pencereleri değil.
 - Virüs programı değildir; şüpheli komut işareti yalnız uyarıdır.
 
 ## Lisans

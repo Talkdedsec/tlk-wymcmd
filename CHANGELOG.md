@@ -17,9 +17,15 @@ A new program under the same name, written from scratch.
 - A record that cannot be written waits in memory, the window says so, and it is written once there is room.
 - Looks back at the last 7 days of the Windows task history, exports to CSV and JSON, decodes `-EncodedCommand`.
 - Names the hidden script (wscript, pythonw and similar), the service or the WMI entry behind a window.
+- **Expert mode:** process numbers, exit codes, SHA-256, the full parent chain, copy as JSON, and ending a program now
+  or whenever it appears.
+- **`wymcmd-cli.exe`**, a separate command-line edition: `watch`, `why`, `list`, `openers`, `history`, `sources`,
+  `tasks`, `task`, `tree`, `check`, `export`, all with `--json`. `history` reads the task history, the Security log,
+  Sysmon and PowerShell script blocks.
+- CSV and JSON exports use English type names in both languages.
 - Automated tests run on every build.
-- Not carried over from v1: the full command line, history from the Security log and Sysmon, the black box, rules and a
-  native ARM64 build.
+- Not carried over from v1: the black box, the watchdog service, rules with patterns, risk scores and a native ARM64
+  build.
 
 **v1 no longer gets updates.** Its last version is 0.4.4; the code is on the `v1` branch and its releases stay available.
 

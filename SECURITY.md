@@ -11,6 +11,8 @@ Only when you press the button for it:
 - a startup entry of your own account: turn it off or on
 - its own startup entries: "Start with Windows" and the recorder ("Record while closed too")
 - the Windows task history: turn it on
+- a running program: end it, in expert mode or with `wymcmd-cli watch --find <text> --end`. The expert mode rule "End it
+  when it appears" acts by itself after you confirm it once, only while wymcmd is open, and never on a guessed owner
 
 It runs without administrator rights. If a task belongs to the system, Windows asks for approval for that one change.
 The elevated copy takes only the name of the task and what to do with it, reads and writes no files, and exits.
@@ -23,7 +25,7 @@ Records then go to `%LOCALAPPDATA%\wymcmd2\ana-kayitlar`.
 
 Recorded windows are kept in the `kayitlar` folder next to the program; the recorder keeps its own under
 `%LOCALAPPDATA%\wymcmd2` until the program picks them up. Nothing is sent anywhere. Command lines can contain passwords,
-so do not share that folder.
+so do not share that folder. `wymcmd-cli` prints the same commands, and PowerShell script text from the Windows log.
 
 ## Versions
 

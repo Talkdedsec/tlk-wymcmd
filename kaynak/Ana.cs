@@ -165,116 +165,6 @@ namespace Wymcmd
         }
     }
 
-    static class Yazim
-    {
-        static string T(string s, params object[] a) { return Dil.T(s, a); }
-
-        /// Ekrandaki ad. Program, görev ve hizmet adları olduğu gibi kalır; bizim verdiğimiz adlar seçili dilde yazılır.
-        public static string Baslik(Olay o)
-        {
-            string ad = Cozucu.IsAdi(o.Betik != "" ? o.Betik : o.Komut);
-            ad = ad.Substring(ad.LastIndexOf('\\') + 1);
-            if (o.Tur == "wmi" && o.Baslik == "Windows yönetim altyapısı") return T("Windows'a çalıştırtılan: {0}", ad);
-            if (o.Tur == "kullanici") return T("Masaüstünden açılan: {0}", ad);
-            if (o.Tur == "bilinmiyor") return ad == "" || ad == "?" ? T("Çok hızlı kapanan pencere") : T("Bilinmiyor: {0}", ad);
-            if (o.Tur == "gorev" && o.GorevYol == "" && o.Baslik.StartsWith("Adı okunamayan görev")) return T("Adı okunamayan görev: {0}", o.Ne);
-            return o.Baslik == "Deneme penceresi" || o.Baslik == "Windows yönetim altyapısı" ? T(o.Baslik) : o.Baslik;
-        }
-
-        public static string Kim(Olay o)
-        {
-            if (o.Tur == "kullanici") return T("Sen ya da başlangıç programı (Windows masaüstü)");
-            string ad = o.GorevYol != "" ? o.GorevYol : o.GorevTahmin != "" ? T("{0} (tahmin)", o.GorevTahmin) : Baslik(o);
-            return TurAdi(o) + ": " + ad;
-        }
-
-        public static string Imza(string s)
-        {
-            if (s == "" || s == Denetim.Yok || s == "Doğrulanamadı" || s == "Geçerli") return s == "" ? "" : T(s);
-            return s.Replace("(geçerli)", T("(geçerli)"));
-        }
-
-        public static string Uzun(DateTime t) { return t.ToString(Dil.Tr ? "dd.MM.yyyy HH:mm:ss" : "yyyy-MM-dd HH:mm:ss"); }
-        public static string Kisa(DateTime t) { return t.ToString(Dil.Tr ? "dd.MM HH:mm" : "MMM d, HH:mm"); }
-        public static string Gun(DateTime t) { return t.ToString(Dil.Tr ? "dd.MM" : "MMM d"); }
-
-        public static string Sure(Olay o)
-        {
-            if (o.Sure == null) return o.Surec != null ? T("açık") : "?";
-            double s = o.Sure.Value;
-            return s < 60 ? T("{0} sn", s.ToString("0.0")) : s < 3600 ? T("{0} dk", (int)(s / 60)) : T("{0} sa {1} dk", (int)(s / 3600), (int)(s / 60 % 60));
-        }
-
-        public static string TurAdi(Olay o)
-        {
-            switch (o.Tur)
-            {
-                case "gorev": return T("Zamanlanmış görev");
-                case "baslangic": return T("Başlangıç programı");
-                case "hizmet": return T("Windows hizmeti");
-                case "kullanici": return T("Windows masaüstü");
-                case "wmi": return T("Windows yönetim altyapısı");
-                case "bilinmiyor": return T("Açan bulunamadı");
-                default: return T("Program");
-            }
-        }
-
-        public static string Once(DateTime t)
-        {
-            var f = DateTime.Now - t;
-            if (f.TotalMinutes < 1) return T("az önce");
-            if (f.TotalMinutes < 60) return T("{0} dk önce", (int)f.TotalMinutes);
-            if (t.Date == DateTime.Today) return t.ToString("HH:mm");
-            if (t.Date == DateTime.Today.AddDays(-1)) return T("dün {0}", t.ToString("HH:mm"));
-            return Kisa(t);
-        }
-
-        public static string Kisalt(string s, int n) { return s.Length <= n ? s : s.Substring(0, n - 1) + "…"; }
-
-        /// Yalnız adı aratır; komutun kendisi (içinde özel bilgi olabilir) internete gitmez.
-        public static string AramaSozu(Olay o)
-        {
-            if (o.Tur == "kullanici" || o.Tur == "wmi" || o.Tur == "bilinmiyor") return null;
-            string dosya = o.Tur == "program" && o.Dosya != "" ? Path.GetFileName(o.Dosya) : "";
-            return T("{0} neden siyah pencere açıyor", (o.Baslik + (Izleyici.Es(dosya, o.Baslik) ? "" : " " + dosya)).Trim());
-        }
-
-        /// Bakılacak asıl dosya: komutta geçen betik ya da program; Windows'un kendi dosyalarını saymaz.
-        public static string Hedef(Olay o)
-        {
-            string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
-            var l = new List<string>();
-            if (o.Tur == "program") l.Add(o.Dosya);
-            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(o.Komut, "[A-Za-z]:\\\\[^\"<>|*?]+?\\.\\w{2,4}(?=[\"\\s]|$)")) l.Add(m.Value);
-            l.Add(o.Dosya);
-            return l.FirstOrDefault(d => d != "" && !d.StartsWith(win, StringComparison.OrdinalIgnoreCase) && File.Exists(d));
-        }
-
-        /// Düzenli geliyorsa "yaklaşık 30 dakikada bir" gibi yazar, yoksa null.
-        public static string Duzen(IEnumerable<Olay> olaylar)
-        {
-            double orta = DuzenDk(olaylar);
-            if (orta <= 0) return null;
-            if (orta < 55) return T("yaklaşık {0} dakikada bir", Math.Max(1, Math.Round(orta)));
-            if (orta < 23 * 60) return T("yaklaşık {0} saatte bir", Math.Round(orta / 60, 1).ToString("0.#"));
-            return orta < 25 * 60 ? T("yaklaşık günde bir") : T("yaklaşık {0} günde bir", Math.Round(orta / 1440, 1).ToString("0.#"));
-        }
-
-        /// Gelişler arası olağan süre (dakika); düzensizse 0.
-        public static double DuzenDk(IEnumerable<Olay> olaylar)
-        {
-            var z = new List<DateTime>();
-            foreach (var o in olaylar.OrderBy(x => x.Zaman))
-                if (z.Count == 0 || (o.Zaman - z[z.Count - 1]).TotalSeconds > 50) z.Add(o.Zaman);
-            if (z.Count < 4) return 0;
-            z = z.Skip(Math.Max(0, z.Count - 30)).ToList();
-            var ara = z.Skip(1).Select((t, i) => (t - z[i]).TotalMinutes).OrderBy(x => x).ToList();
-            double orta = ara[ara.Count / 2];
-            if (ara.Count(x => Math.Abs(x - orta) <= Math.Max(0.5, orta * 0.12)) < ara.Count * 0.7) return 0;
-            return orta;
-        }
-    }
-
     // ---- ana ekran ----
 
     partial class Ana
@@ -347,6 +237,9 @@ namespace Wymcmd
             Anahtar("SBildir", v => Sustur(secili, !v));
             Anahtar("SKucult", v => { ayar.Kucultulen.Remove(secili.Anahtar); if (v) ayar.Kucultulen.Add(secili.Anahtar); ayar.Yaz(); Yenile(); });
             Tikla("KopyaDugme", Kopyala);
+            Tikla("JsonDugme", () => PanoyaYaz("JsonDugme", "JSON kopyala", new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(Disa.Nesne(secili))));
+            Tikla("BitirDugme", () => { var o = secili; Sor(T("Bu pencere sonlandırılsın mı?"), T("{0} ve onun açtıkları hemen kapatılır, yaptıkları iş yarıda kalır.", o.Ne), T("Sonlandır"), () => Sonlandir(o)); });
+            Anahtar("SSonlandir", SonlandirAyarla);
             Tikla("OnceDugme", () => { oncesi = !oncesi; ZincirYaz(); });
             Tikla("SoruHayir", SoruKapat);
             Tikla("SoruEvet", () => { var a = soruEvet; SoruKapat(); if (a != null) a(); });
@@ -359,6 +252,7 @@ namespace Wymcmd
             Anahtar("ATamEkran", v => { ayar.TamEkrandaSus = v; ayar.Yaz(); });
             Anahtar("ABaslangic", v => { if (!BaslangicYaz(v)) AyarlariGoster(); });
             Anahtar("ANobetci", NobetciAyarla);
+            Anahtar("AUzman", v => { ayar.Uzman = v; ayar.Yaz(); oncesi = false; Yenile(); });
             Tikla("ADene", () => { pop.IsOpen = false; DenemeAc(); });
             Tikla("AZamanlayici", () => { pop.IsOpen = false; Calistir("taskschd.msc", ""); });
             Tikla("AKlasor", () => { pop.IsOpen = false; Directory.CreateDirectory(Kayit.Klasor); Calistir(Kayit.Klasor, ""); });
@@ -406,7 +300,8 @@ namespace Wymcmd
                 catch (Exception e) { Kayit.Hata("çözme", e); o.Ne = o.Surec.Ad; o.Tur = "bilinmiyor"; o.Baslik = "Bilinmiyor: " + o.Ne; }
                 Ekranda(() =>
                 {
-                    if (ayar.Kucultulen.Contains(o.Anahtar)) Izleyici.Kucult(o.Pencere);
+                    if (Sonlanir(ayar, o)) Sonlandir(o);
+                    else if (ayar.Kucultulen.Contains(o.Anahtar)) Izleyici.Kucult(o.Pencere);
                     olaylar.Add(o);
                     if (olaylar.Count > 2000 && olaylar[0].Yazildi) olaylar.RemoveAt(0);
                     if (o.Bitis != null) Bitir(o);
@@ -418,6 +313,25 @@ namespace Wymcmd
                     }
                 });
             });
+        }
+
+        /// Kural yalnız uzman modunda ve açan kesin biliniyorsa işler; tahmin yüzünden başka bir program kapanmaz.
+        public static bool Sonlanir(Ayar a, Olay o) { return a.Uzman && a.Sonlanan.Contains(o.Anahtar) && SonlanabilirMi(o); }
+        static bool SonlanabilirMi(Olay o) { return !o.SahipTahmin && o.Tur != "bilinmiyor" && !(o.Tur == "gorev" && o.GorevYol == ""); }
+
+        void Sonlandir(Olay o)
+        {
+            if (o.Surec == null) return;
+            if (izleyici.Sonlandir(o.Surec)) o.Sonlandirildi = true;
+            else if (o.Bitis == null) bildirim.Haber(T("Sonlandırılamadı"), T("{0} yönetici izniyle çalışıyor olabilir.", o.Ne));
+        }
+
+        void SonlandirAyarla(bool ac)
+        {
+            var o = secili;
+            if (!ac) { ayar.Sonlanan.Remove(o.Anahtar); ayar.Yaz(); return; }
+            DetayYaz(); // onaylanana kadar kapalı görünsün
+            Sor(T("Her geldiğinde sonlandırılsın mı?"), T("{0} bundan sonra her siyah pencere açtığında program ve onun açtıkları hemen kapatılır. Yedekleme ya da güncelleme gibi bir işse yarıda kalır. Yalnız wymcmd açıkken ve uzman modunda çalışır.", Yazim.Baslik(o)), T("Sonlandır"), () => { ayar.Sonlanan.Remove(o.Anahtar); ayar.Sonlanan.Add(o.Anahtar); ayar.Yaz(); Yenile(); });
         }
 
         void Bitir(Olay o)
@@ -474,7 +388,7 @@ namespace Wymcmd
             is1.Start();
         }
 
-        bool Uyar(Olay o, string q) { return q == "" || Gecer(Yazim.Baslik(o), q) || Gecer(o.Komut, q) || Gecer(Yazim.Kim(o), q); }
+        bool Uyar(Olay o, string q) { return q == "" || (ayar.Uzman && (o.Pid.ToString() == q || Gecer(o.Dosya, q) || o.Zincir.Any(x => Gecer(x, q)))) || Gecer(Yazim.Baslik(o), q) || Gecer(o.Komut, q) || Gecer(Yazim.Kim(o), q); }
 
         void ListeYaz()
         {
@@ -575,6 +489,8 @@ namespace Wymcmd
             if (o == null) return;
             bool aday = o.Aday != null, denetleme = o.Denetleme != null;
             foreach (var ad in new[] { "Secenekler", "KopyaDugme", "ZincirBaslik", "Zincir" }) Bul<FrameworkElement>(ad).Visibility = aday || denetleme ? Visibility.Collapsed : Visibility.Visible;
+            Bul<Button>("JsonDugme").Visibility = ayar.Uzman && !aday && !denetleme ? Visibility.Visible : Visibility.Collapsed;
+            Bul<Button>("BitirDugme").Visibility = Visibility.Collapsed;
             foreach (var ad in new[] { "DCumle", "Dugmeler", "KomutBaslik", "Komutlar", "BilgiBaslik", "Bilgiler" }) Bul<FrameworkElement>(ad).Visibility = denetleme ? Visibility.Collapsed : Visibility.Visible;
             if (denetleme)
             {
@@ -608,6 +524,9 @@ namespace Wymcmd
             ayarDoluyor = true;
             Bul<CheckBox>("SBildir").IsChecked = !ayar.Susturulan.Contains(o.Anahtar);
             Bul<CheckBox>("SKucult").IsChecked = ayar.Kucultulen.Contains(o.Anahtar);
+            Bul<CheckBox>("SSonlandir").IsChecked = ayar.Sonlanan.Contains(o.Anahtar);
+            Bul<CheckBox>("SSonlandir").Visibility = ayar.Uzman && SonlanabilirMi(o) ? Visibility.Visible : Visibility.Collapsed;
+            Bul<Button>("BitirDugme").Visibility = ayar.Uzman && o.Surec != null && o.Bitis == null ? Visibility.Visible : Visibility.Collapsed;
             ayarDoluyor = false;
             CozumYaz();
 
@@ -629,13 +548,34 @@ namespace Wymcmd
             b.Add(new Kalem { Sag = Gruplu ? T("Son açılış") : T("Açılış"), Yazi = Yazim.Uzun(o.Zaman) });
             b.Add(new Kalem { Sag = T("Açık kaldı"), Yazi = Yazim.Sure(o) == "?" ? T("Bilinmiyor") : Yazim.Sure(o) });
             if (o.GorevYol != "") b.Add(new Kalem { Sag = T("Görevin yeri"), Yazi = o.GorevYol });
-            if (o.Kanit != "") b.Add(new Kalem { Sag = T("Nasıl bilindi"), Yazi = o.Kanit == "komut" ? T("Komutu bu görevle birebir aynı, o sırada çalışan başka eş görev yok") : T("Windows'un verdiği işlem numarasından, kesin") });
+            if (o.Kanit != "") b.Add(new Kalem { Sag = T("Nasıl bilindi"), Yazi = Yazim.KanitYazi(o) });
             if (o.GorevTahmin != "") b.Add(new Kalem { Sag = T("Tahmin"), Yazi = o.GorevTahmin });
             if (o.Dosya != "") b.Add(new Kalem { Sag = T("Dosya"), Yazi = o.Dosya });
             if (o.CikisKodu != null) b.Add(new Kalem { Sag = T("Bitiş"), Yazi = Sonuclar.Kod(o.CikisKodu.Value) });
             if (o.Nobetci) b.Add(new Kalem { Sag = T("Kaydeden"), Yazi = T("Nöbetçi (wymcmd kapalıyken)") });
             if (o.Imza != "") b.Add(new Kalem { Sag = T("Dijital imza"), Yazi = Yazim.Imza(o.Imza) });
+            if (o.Sonlandirildi) b.Add(new Kalem { Sag = T("Kapatan"), Yazi = T("wymcmd sonlandırdı") });
+            if (ayar.Uzman)
+            {
+                b.Add(new Kalem { Sag = "ID", Yazi = o.Kimlik6 });
+                if (o.Pid != 0) b.Add(new Kalem { Sag = "PID", Yazi = o.Pid.ToString() });
+                if (o.CikisKodu != null) b.Add(new Kalem { Sag = T("Bitiş kodu"), Yazi = o.CikisKodu.Value + " (0x" + o.CikisKodu.Value.ToString("X") + ")" });
+                string oz = OzetAl(o);
+                if (oz != "") b.Add(new Kalem { Sag = "SHA-256", Yazi = oz });
+            }
             Bul<ItemsControl>("Bilgiler").ItemsSource = b;
+        }
+
+        readonly Dictionary<string, string> ozetler = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        /// Büyük dosyada ekran takılmasın diye arkada hesaplanır, bitince ayrıntı yenilenir.
+        string OzetAl(Olay o)
+        {
+            string s, dosya = o.Dosya;
+            if (dosya == "") return "";
+            if (ozetler.TryGetValue(dosya, out s)) return s;
+            ozetler[dosya] = "";
+            Arkada(() => { string y = Denetim.Ozet(dosya); Ekranda(() => { ozetler[dosya] = y; if (y != "" && secili != null && secili.Dosya == dosya) DetayYaz(); }); });
+            return "";
         }
 
         void AdayYaz(Olay o)
@@ -692,25 +632,25 @@ namespace Wymcmd
         {
             var o = secili;
             var l = new List<Halka>();
-            int son = !oncesi && o.SebepNo >= 0 ? Math.Min(o.SebepNo, o.Zincir.Count - 1) : o.Zincir.Count - 1;
+            int son = !oncesi && !ayar.Uzman && o.SebepNo >= 0 ? Math.Min(o.SebepNo, o.Zincir.Count - 1) : o.Zincir.Count - 1;
             for (int i = son; i >= 0; i--)
             {
                 // satır biçimi: "ad  (no)  komut"
-                string s = o.Zincir[i], ad = s, komut = "";
+                string s = o.Zincir[i], ad = s, komut = "", no = "";
                 int a = s.IndexOf("  ("), k = a < 0 ? -1 : s.IndexOf(')', a);
-                if (k > 0) { ad = s.Substring(0, a); komut = s.Substring(k + 1).Trim(); }
+                if (k > 0) { ad = s.Substring(0, a); komut = s.Substring(k + 1).Trim(); if (ayar.Uzman) no = " " + s.Substring(a + 2, k - a - 1); }
                 if (i == o.SebepNo && o.Tur == "gorev") ad = T("Görev Zamanlayıcı ({0})", ad);
                 if (ad.StartsWith("(önceden kapanmış")) ad = T("(önceden kapanmış program, no {0})", new string(ad.Where(char.IsDigit).ToArray()));
                 l.Add(new Halka
                 {
-                    Ad = ad, Komut = komut, KomutVar = komut == "" ? Visibility.Collapsed : Visibility.Visible,
+                    Ad = ad + no, Komut = komut, KomutVar = komut == "" ? Visibility.Collapsed : Visibility.Visible,
                     Rol = i == o.SebepNo ? "   " + T("asıl açan") : i == 0 ? "   " + T("ekrana gelen pencere") : "",
                     Renk = Renk(i == o.SebepNo ? "Yesil" : i == 0 ? "Yazi" : "Soluk"),
                     Cizgi = i == 0 ? Visibility.Collapsed : Visibility.Visible
                 });
             }
             Bul<ItemsControl>("Zincir").ItemsSource = l;
-            int gizli = o.SebepNo >= 0 ? o.Zincir.Count - 1 - o.SebepNo : 0;
+            int gizli = o.SebepNo >= 0 && !ayar.Uzman ? o.Zincir.Count - 1 - o.SebepNo : 0;
             var d = Bul<Button>("OnceDugme");
             d.Visibility = gizli > 0 ? Visibility.Visible : Visibility.Collapsed;
             d.Content = oncesi ? T("Öncesini gizle") : T("Öncesini de göster ({0})", gizli);
@@ -736,11 +676,16 @@ namespace Wymcmd
             foreach (var x in o.Uyari) b.AppendLine(T("Dikkat: {0}", T(x)));
             b.AppendLine(T("Kim kimi açtı (ilk satır pencerenin kendisi):"));
             foreach (var x in o.Zincir) b.AppendLine("  " + x);
-            var d = Bul<Button>("KopyaDugme");
-            try { Clipboard.SetDataObject(b.ToString(), true); d.Content = T("Kopyalandı"); }
+            PanoyaYaz("KopyaDugme", "Kopyala", b.ToString());
+        }
+
+        void PanoyaYaz(string dugme, string yazi, string metin)
+        {
+            var d = Bul<Button>(dugme);
+            try { Clipboard.SetDataObject(metin, true); d.Content = T("Kopyalandı"); }
             catch (ExternalException) { d.Content = T("Kopyalanamadı"); }
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.6) };
-            t.Tick += (g, e) => { t.Stop(); d.Content = T("Kopyala"); };
+            t.Tick += (g, e) => { t.Stop(); d.Content = Dil.T(yazi); };
             t.Start();
         }
 
@@ -861,6 +806,7 @@ namespace Wymcmd
             Bul<CheckBox>("ATamEkran").IsChecked = ayar.TamEkrandaSus;
             Bul<CheckBox>("ABaslangic").IsChecked = BaslangictaMi();
             Bul<CheckBox>("ANobetci").IsChecked = NobetciKur.Acik;
+            Bul<CheckBox>("AUzman").IsChecked = ayar.Uzman;
             ayarDoluyor = false;
             Bul<Button>("ASil").IsEnabled = olaylar.Count > 0;
         }

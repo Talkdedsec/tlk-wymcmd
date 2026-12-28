@@ -41,6 +41,40 @@ Settings > **Export records**, or without opening the window:
 
 `.csv` and `.json` work. Exit code 0 means the file was written, 1 means it was not.
 
+### For technical users
+
+**Expert mode** (in the settings, off by default) adds process numbers, exit codes, the SHA-256 of the file, the full parent chain and **Copy JSON**. It can also end a program now, or every time it appears. That rule asks first, applies only while wymcmd is open, and never fires on a guess.
+
+**`wymcmd-cli.exe`** is the separate command-line edition. It works on its own and reads the same records:
+
+```powershell
+.\wymcmd-cli.exe watch
+.\wymcmd-cli.exe why
+.\wymcmd-cli.exe history --days 3 --find backup
+.\wymcmd-cli.exe openers --json
+```
+
+```text
+Scheduled task: \File Backup
+  id               f1ed36
+  Opened           2026-12-28 19:48:00, 0.6 s
+  What ran         C:\Windows\system32\cmd.exe /c "C:\Tools\backup.bat"
+  Ended with       1 (0x1), general error (code 1)
+  How it is known  From the process number Windows gave it, certain
+```
+
+| Command | What it does |
+|---|---|
+| `watch` | shows windows as they open; `--find`, `--count`, `--for`, and `--end` to end the match |
+| `why [id]` | everything known about one window |
+| `list`, `openers`, `export` | the records, grouped or one by one |
+| `history` | programs started while nothing was watching, from the Windows logs: task history, Security (4688), Sysmon, PowerShell script blocks |
+| `sources` | which of those logs can be read, and the command that turns one on |
+| `tasks`, `task hide\|restore\|off\|on` | tasks that can open a window, and changing them |
+| `tree <pid>`, `check` | the process tree, and the settings that affect Command Prompt |
+
+Every command except `help` and `version` takes `--json`. Exit codes: 0 done, 1 error, 2 needs administrator, 3 log is off, 4 not found.
+
 ### Tasks that ran while nothing was watching
 
 Settings > **Tasks that ran while closed** reads the last 7 days of the Windows task history. That history is off on most computers; wymcmd offers to turn it on, which needs administrator approval once.
@@ -49,7 +83,7 @@ Settings > **Tasks that ran while closed** reads the last 7 days of the Windows 
 
 v2 is a separate program for the same job. It does not install over v1 and does not take over its records. To remove v1, use its own command: `wymcmd uninstall --purge`.
 
-Not in v2: the full command line, history from the Security log and Sysmon, the black box, rules that end programs, and a native ARM64 build. If you need those, v1 keeps working, without updates.
+Not in v2: the black box, the watchdog service, rules with patterns, risk scores and a native ARM64 build. If you need those, v1 keeps working, without updates.
 
 ## Build
 
@@ -71,6 +105,8 @@ Records stay on your computer and are not sent anywhere. "Search the web" opens 
 - A window that closes within a few milliseconds is recorded, but its opener may stay unknown.
 - It does not count new tabs in a Terminal that is already open.
 - Tested on 64-bit Windows 11. Not tested on Windows 10, or with windows opened by services and elevated programs.
+- Ending a program is usually immediate, but in Windows Terminal it can take a few seconds, until wymcmd is sure whose window it is.
+- Reading the Security log and Sysmon was tested with sample events only, not on a computer where they are on. `history` lists programs that were started, not windows that were seen.
 - It is not an antivirus; the suspicious command mark is only a hint.
 
 ## License
