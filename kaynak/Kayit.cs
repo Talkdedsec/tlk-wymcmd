@@ -30,12 +30,11 @@ namespace Wymcmd
         }
         public static string YerelYer { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wymcmd2", "ana-kayitlar"); } }
 
-        /// winget ile mi kuruldu? Program o zaman ortak bir klasördeki bağlantıdan açılır; kayıtlar oraya değil kullanıcının klasörüne yazılır.
+        /// winget ile mi kuruldu? O zaman program klasörü winget'indir, güncellemede ve kaldırmada değişir; kayıtlar kullanıcının klasörüne yazılır.
         public static bool Winget { get { return WingetMi(System.Reflection.Assembly.GetEntryAssembly().Location); } }
         public static bool WingetMi(string exe)
         {
-            if (exe.IndexOf(@"\WinGet\Links\", StringComparison.OrdinalIgnoreCase) >= 0 || exe.IndexOf(@"\WinGet\Packages\", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            try { return (File.GetAttributes(exe) & FileAttributes.ReparsePoint) != 0; } catch (Exception) { return false; }
+            return exe.IndexOf(@"\WinGet\Links\", StringComparison.OrdinalIgnoreCase) >= 0 || exe.IndexOf(@"\WinGet\Packages\", StringComparison.OrdinalIgnoreCase) >= 0;
         }
         static string Dosya { get { return Path.Combine(Klasor, "pencereler.jsonl"); } }
 
