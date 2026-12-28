@@ -1,4 +1,37 @@
-# Changelog
+﻿# Changelog
+
+## 2.0.0
+
+A new program under the same name, written from scratch.
+
+- Catches the console window the moment it appears and names the program, scheduled task, service or startup entry
+  that opened it, with the full command, how long it stayed and whether it ended with an error.
+- **How do I stop it:** run the task without a window, disable it, turn off the startup entry, or run the command again
+  with the window kept open so the error can be read. Then it watches whether the fix held.
+- An optional small recorder keeps watching while the program is closed.
+- No installation, no administrator rights, one file under 500 KB.
+- English and Turkish, following the language of Windows.
+- A scheduled task is named from the process number Windows gives it. A guess is shown as a guess, with no button that
+  changes the task.
+- Putting a task back unwraps the task itself. No file from a user-writable folder is read with administrator rights.
+- A record that cannot be written waits in memory, the window says so, and it is written once there is room.
+- Looks back at the last 7 days of the Windows task history, exports to CSV and JSON, decodes `-EncodedCommand`.
+- Names the hidden script (wscript, pythonw and similar), the service or the WMI entry behind a window.
+- **Expert mode:** process numbers, exit codes, SHA-256, the full parent chain, copy as JSON, and ending a program now
+  or whenever the same command appears. Windows system processes, installers and disk tools are never ended.
+- When a task starts a program and that program opens the window, the task is named.
+- **Remove wymcmd** in the settings, or `wymcmd.exe --uninstall`, takes out everything it left on the computer.
+- Keeps up to 5,000 records, and a rare window is not pushed out by a frequent one.
+- **`wymcmd-cli.exe`**, a separate command-line edition: `watch`, `why`, `list`, `openers`, `history`, `sources`,
+  `tasks`, `task`, `tree`, `check`, `export`, all with `--json`. `history` reads the task history, the Security log,
+  Sysmon and PowerShell script blocks.
+- CSV and JSON exports use English type names in both languages.
+- Automated tests run on every build.
+- Not carried over from v1: the black box, the watchdog service, rules with patterns, risk scores and a native ARM64
+  build.
+
+**v1 no longer gets updates.** Its last version is 0.4.4; the code is on the `v1` branch and its releases stay available.
+
 
 ## 0.4.4
 

@@ -1,0 +1,103 @@
+:root{--yesil:#B6FF00;--koyu:#1a1a1a;--ust:#2a2a2a;--acik:#f4f5ef;--soluk:#b4b4ae;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--koyu);color:var(--koyu);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:700;line-height:1.06;letter-spacing:-.025em;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.4vw,68px)}
+h2{font-size:clamp(30px,3.8vw,46px);max-width:18em}
+h3{font-size:19px;margin:0;line-height:1.3}
+p{margin:0;max-width:62ch}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px;border-radius:4px}
+code{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace;font-size:.92em}
+.ic{max-width:1200px;margin-inline:auto;padding-inline:max(5vw,18px)}
+section{padding-block:clamp(56px,8vw,112px)}
+.yesil{background:var(--yesil)}
+.koyu{background:var(--koyu);color:#f3f3ee}
+.acik{background:var(--acik)}
+.not{font-size:14px;color:var(--soluk)}
+.atla{position:absolute;left:-999px}
+.atla:focus{left:12px;top:12px;background:#000;color:#fff;padding:10px 16px;z-index:9}
+
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 24px;padding-block:18px}
+.ad{display:inline-flex;align-items:center;gap:12px;font-weight:700;font-size:18px;text-decoration:none}
+.rozet{background:var(--koyu);border-radius:10px;padding:5px}
+nav{display:flex;flex-wrap:wrap;gap:0 24px}
+nav a{padding-block:10px;font-size:16px;text-decoration:none}
+nav a:hover{text-decoration:underline}
+
+.kapak{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(28px,5vw,72px);align-items:center;padding-block:clamp(28px,5vw,72px) clamp(56px,8vw,110px)}
+.soz{display:grid;gap:22px}
+.soz p{font-size:19px;line-height:1.5;max-width:34em}
+.soz .kucuk{font-size:15px}
+.dugmeler{display:flex;flex-wrap:wrap;gap:12px}
+.dugme{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border-radius:10px;border:2px solid var(--koyu);background:var(--koyu);color:#fff;font:inherit;font-weight:600;line-height:1.2;text-decoration:none;cursor:pointer}
+.dugme:hover{background:#000}
+.bos{background:none;color:var(--koyu)}
+.bos:hover{background:var(--koyu);color:#fff}
+
+.sahne{position:relative;aspect-ratio:10/8.4;max-width:620px;width:100%;justify-self:end}
+.iz,.cmd{position:absolute;inset:0 6% 24% 0;border-radius:10px}
+.iz{border:2.5px dashed rgba(0,0,0,.55);display:grid;place-items:center;font-size:17px;opacity:0}
+.cmd{background:#0c0c0c;color:#ddd;overflow:hidden;box-shadow:0 24px 50px -18px rgba(40,60,0,.75)}
+.cubuk{display:flex;align-items:center;gap:16px;height:40px;padding:0 16px;background:#262626;font-size:13.5px}
+.cubuk span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cubuk b{font-weight:400;font-size:12px;color:#aaa}
+.cubuk i{width:16px;height:13px;border:2px solid #aaa;border-top-width:4px;border-radius:2px}
+.cmd pre{margin:0;padding:18px;font:15px/1.6 "Cascadia Mono",Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.bildirim{position:absolute;right:0;bottom:0;width:min(370px,88%);display:grid;gap:3px;padding:20px 22px;border-radius:12px;background:var(--ust);color:#fff;border:1px solid #454545;box-shadow:0 24px 50px -14px rgba(30,45,0,.8)}
+.bildirim small,.bildirim span{font-size:15px;color:#c9c9c4}
+.bildirim strong{font-size:22px;line-height:1.25}
+.bildirim a{justify-self:start;margin-top:12px;padding:10px 16px;border-radius:7px;background:var(--yesil);color:#111;font-weight:600;font-size:15px;text-decoration:none}
+.oynuyor .cmd{visibility:hidden}
+.oynuyor .bildirim{opacity:0;transform:translateY(24px)}
+.oynuyor.gorundu .cmd{visibility:visible}
+.bitti .cmd{visibility:hidden}
+.bitti .iz{opacity:1}
+.bitti .bildirim{transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1)}
+
+.ekran{display:grid;gap:28px}
+.ekran img{border-radius:12px;border:1px solid #444;width:100%}
+.ekran .not{margin-top:-14px}
+.uclu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin:20px 0 0}
+dt{font-weight:700}
+dd{margin:0}
+.uclu dt{font-size:21px;margin-bottom:6px}
+.uclu dd{color:#d3d3cd}
+
+.liste{list-style:none;margin:clamp(28px,4vw,48px) 0 0;padding:0}
+.liste li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:6px 32px;padding-block:22px;border-top:1px solid #c9ccbf}
+.liste h3{font-size:22px}
+.liste p{font-size:18px}
+
+.ikili{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px clamp(32px,6vw,88px);align-items:end}
+.ikili>div{display:grid;gap:18px}
+.ikili>.not{grid-column:1/-1;max-width:none}
+.olcu{margin:0}
+.olcu div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 20px;padding-block:16px;border-top:1px solid #4a4a4a}
+.olcu dt{font-weight:400;color:#d3d3cd}
+.olcu dd{font-size:clamp(23px,2.6vw,31px);font-weight:700;color:var(--yesil);line-height:1.2}
+
+.sorular{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:28px 32px}
+details{border-top:1px solid #c9ccbf}
+summary{cursor:pointer;padding-block:18px;font-weight:600;font-size:19px}
+details p{padding-bottom:22px}
+
+.son .ic{display:grid;gap:20px;justify-items:start}
+.son p{font-size:19px}
+.alt{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between;padding-block:36px}
+
+@media(max-width:860px){
+ .kapak,.ikili,.sorular{grid-template-columns:minmax(0,1fr)}
+ .sahne{justify-self:start}
+ .uclu{grid-template-columns:minmax(0,1fr);gap:22px}
+}
+@media(max-width:600px){
+ .liste li{grid-template-columns:minmax(0,1fr)}
+ header nav{gap:0 18px}
+ .sahne{aspect-ratio:auto;height:350px}
+ .iz,.cmd{inset:0 4% 90px 0}
+ .cmd pre{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.bitti .bildirim{transition:none}}

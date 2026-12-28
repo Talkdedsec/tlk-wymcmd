@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="wymcmd">
+  <rect x="20" y="44" width="472" height="424" rx="92" fill="#B6FF00"/>
+  <g fill="#0b0b0b">
+    <path d="M20 136h472v16H20z"/>
+    <circle cx="92" cy="94" r="13"/><circle cx="136" cy="94" r="13"/><circle cx="180" cy="94" r="13"/>
+    <ellipse cx="156" cy="288" rx="28" ry="76"/><ellipse cx="256" cy="288" rx="28" ry="76"/>
+    <rect x="328" y="332" width="96" height="32" rx="8"/>
+  </g>
+</svg>
