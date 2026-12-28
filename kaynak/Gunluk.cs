@@ -55,11 +55,12 @@ namespace Wymcmd
         public static List<Baslama> Oku(TimeSpan sure, bool kodlar)
         {
             var l = new List<Baslama>();
+            var kod = new List<KeyValuePair<int, KeyValuePair<DateTime, int>>>();
             var saat = Stopwatch.StartNew();
             string sorgu = "*[System[(EventID=129" + (kodlar ? " or EventID=201" : "") + ") and TimeCreated[timediff(@SystemTime) <= " + (long)sure.TotalMilliseconds + "]]]";
             try
             {
-                using (var r = new EventLogReader(new EventLogQuery(Ad, PathType.LogName, sorgu)))
+                using (var r = new EventLogReader(new EventLogQuery(Ad, PathType.LogName, sorgu) { ReverseDirection = true }))
                     for (var e = r.ReadEvent(); e != null && saat.Elapsed.TotalSeconds < 15 && l.Count < 20000; e = r.ReadEvent())
                         using (e)
                         {
@@ -69,14 +70,28 @@ namespace Wymcmd
                                 l.Add(new Baslama { Gorev = Convert.ToString(p[0].Value), Program = Convert.ToString(p[1].Value), Pid = unchecked((int)Convert.ToInt64(p[2].Value)), Zaman = e.TimeCreated.Value });
                             else if (e.Id == 201 && p.Count >= 5)
                             {
-                                int pid = unchecked((int)Convert.ToInt64(p[4].Value));
-                                var b = l.FindLast(x => x.Pid == pid && x.Kod == null && x.Zaman <= e.TimeCreated.Value);
-                                if (b != null) b.Kod = unchecked((int)Convert.ToInt64(p[3].Value));
+                                kod.Add(new KeyValuePair<int, KeyValuePair<DateTime, int>>(unchecked((int)Convert.ToInt64(p[4].Value)), new KeyValuePair<DateTime, int>(e.TimeCreated.Value, unchecked((int)Convert.ToInt64(p[3].Value)))));
                             }
                         }
             }
             catch (Exception e) { Kayit.Hata("görev geçmişi", e); }
+            // yeniden eskiye okundu ki sınıra gelinirse son günler kalsın; eşleştirme eskiden yeniye yapılır
+            l.Reverse();
+            kod.Reverse();
+            KodlariBagla(l, kod);
             return l;
+        }
+
+        public static void KodlariBagla(List<Baslama> l, List<KeyValuePair<int, KeyValuePair<DateTime, int>>> kod)
+        {
+            var acik = new Dictionary<int, Baslama>();
+            int i = 0;
+            foreach (var k in kod)
+            {
+                for (; i < l.Count && l[i].Zaman <= k.Value.Key; i++) acik[l[i].Pid] = l[i];
+                Baslama b;
+                if (acik.TryGetValue(k.Key, out b)) { b.Kod = k.Value.Value; acik.Remove(k.Key); }
+            }
         }
 
         /// Son 7 günde görevlerin açtığı, siyah pencere gösterebilecek programlar.

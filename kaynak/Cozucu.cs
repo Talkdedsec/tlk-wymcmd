@@ -164,9 +164,15 @@ namespace Wymcmd
             else if (Izleyici.Es(sebep.Ad, "svchost.exe") || Izleyici.Es(sebep.Ad, "taskeng.exe"))
             {
                 var h = Hizmetler(sebep.Pid);
-                if (h.Exists(x => Izleyici.Es(x.Key, "Schedule")) || Izleyici.Es(sebep.Ad, "taskeng.exe"))
+                string kanit = "", g = "";
+                bool gorev = Izleyici.Es(sebep.Ad, "taskeng.exe") || h.Exists(x => Izleyici.Es(x.Key, "Schedule"));
+                if (gorev)
                 {
-                    string kanit, g = GorevBul(cocuk, out kanit);
+                    g = GorevBul(cocuk, out kanit);
+                    if (g == "" && h.Count > 1) gorev = false; // aynı süreçte başka hizmetler de var, görev olduğu söylenemez
+                }
+                if (gorev)
+                {
                     o.Tur = "gorev";
                     o.Kanit = kanit;
                     if (o.SahipTahmin) o.Kanit = kanit = ""; // pencerenin kendisi tahminse görev de tahmindir
@@ -183,7 +189,7 @@ namespace Wymcmd
                 // Bir program ya da kalıcı bir kayıt işi Windows'a yaptırmış; isteyen, zincirde görünmez.
                 o.Tur = "wmi";
                 o.Baslik = "Windows yönetim altyapısı";
-                var a = Abonelikler().Find(x => x.Value != "" && KomutAyni(cocuk.Komut, x.Value, ""));
+                var a = Abonelikler().Find(x => x.Value != "" && TamYazim(cocuk.Komut) == TamYazim(x.Value));
                 if (a.Key != null) o.Baslik = a.Key;
                 if (a.Key != null || Izleyici.Es(sebep.Ad, "scrcons.exe")) o.Uyari.Add("Bu komutu Windows'a yerleştirilmiş kalıcı bir kayıt (WMI aboneliği) çalıştırıyor. Kurum bilgisayarlarında olağandır, evde zararlı yazılımlar da kullanır.");
             }
@@ -282,6 +288,13 @@ namespace Wymcmd
             return c.Length == b.Length || c[c.Length - b.Length - 1] == '\\' || c[c.Length - b.Length - 1] == ' ';
         }
 
+        /// Programı tam yoluyla, gerisi olduğu gibi: iki komut baştan sona aynı mı diye bakmak için.
+        static string TamYazim(string k)
+        {
+            var m = Regex.Match(k.Trim(), "^(\"[^\"]+\"|\\S+)(.*)$", RegexOptions.Singleline);
+            return Adaylar.Coz(m.Groups[1].Value).ToLowerInvariant() + " " + Environment.ExpandEnvironmentVariables(m.Groups[2].Value).Trim();
+        }
+
         /// Görevi kanıtlayacak kadar sıkı karşılaştırma: aynı program ve harfi harfine aynı parametreler.
         public static bool KomutTam(string calisan, string program, string arg)
         {
@@ -291,9 +304,9 @@ namespace Wymcmd
             if (toplu)
             {
                 // Windows toplu iş dosyasını şöyle açar: cmd.exe /c ""C:\x.bat" parametre"
-                var m = Regex.Match(c, "^(?:\"[^\"]*\\\\cmd\\.exe\"|(?:\\S*\\\\)?cmd(?:\\.exe)?)\\s+/c\\s+(.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
-                if (!m.Success) return false;
-                c = m.Groups[1].Value.Trim();
+                var m = Regex.Match(c, "^(\"[^\"]*\\\\cmd\\.exe\"|(?:\\S*\\\\)?cmd(?:\\.exe)?)\\s+/c\\s+(.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+                if (!m.Success || !Izleyici.Es(Adaylar.Coz(m.Groups[1].Value), Path.Combine(Environment.SystemDirectory, "cmd.exe"))) return false;
+                c = m.Groups[2].Value.Trim();
                 if (c.StartsWith("\"\"") && c.EndsWith("\"")) c = c.Substring(1, c.Length - 2).Trim();
             }
             if (!c.EndsWith(a, StringComparison.Ordinal)) return false;

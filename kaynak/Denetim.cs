@@ -42,8 +42,8 @@ namespace Wymcmd
         public static string Imza(string yol)
         {
             if (string.IsNullOrEmpty(yol) || !File.Exists(yol)) return "";
-            string s;
-            lock (onbellek) if (onbellek.TryGetValue(yol, out s)) return s;
+            string s, no = yol + "|" + File.GetLastWriteTimeUtc(yol).Ticks + "|" + new FileInfo(yol).Length; // dosya değişirse yeniden bakılır
+            lock (onbellek) if (onbellek.TryGetValue(no, out s)) return s;
             uint sonuc = Dogrula(yol);
             if (sonuc == 0) { s = "Geçerli"; try { s = Yayinci(X509Certificate.CreateFromSignedFile(yol).Subject) + " (geçerli)"; } catch { } }
             else if (sonuc == 0x800B0100)
@@ -54,7 +54,7 @@ namespace Wymcmd
                 else { s = "Geçerli"; try { s = Yayinci(X509Certificate.CreateFromSignedFile(kat).Subject) + " (geçerli)"; } catch { } }
             }
             else s = "Doğrulanamadı";
-            lock (onbellek) onbellek[yol] = s;
+            lock (onbellek) onbellek[no] = s;
             return s;
         }
 
@@ -241,7 +241,7 @@ namespace Wymcmd
 
         static string Yedek(string yol) { return Path.Combine(Kayit.Klasor, "yedek", yol.Trim('\\').Replace('\\', '~') + ".xml"); }
 
-        const string Isaret = "wymcmd";
+        const string Isaret = "[wymcmd-asil-yol]";
 
         public static void Yap(string is1, string yol) { lock (Kilit) Degistir(is1, yol); }
 
@@ -267,20 +267,21 @@ namespace Wymcmd
                     e.Arguments = arg;
                 }
                 // "%SystemRoot%\\x.exe" gibi kısa yazım geri alınca aynen dönsün diye görevin kendi içinde saklanır
-                if (asillar != "" && string.IsNullOrEmpty((string)d.Data)) d.Data = Isaret + asillar;
+                if (asillar != "") d.Data = (string)d.Data + Isaret + asillar;
             }
             else
             {
                 string veri = (string)d.Data ?? "";
                 var asil = new Dictionary<int, string>();
-                if (veri.StartsWith(Isaret))
+                int yer = veri.LastIndexOf(Isaret, StringComparison.Ordinal);
+                if (yer >= 0)
                 {
-                    foreach (var x in veri.Split('\n'))
+                    foreach (var x in veri.Substring(yer).Split('\n'))
                     {
                         int no, b = x.IndexOf('|');
                         if (b > 0 && int.TryParse(x.Substring(0, b), out no)) asil[no] = x.Substring(b + 1).TrimEnd('\r');
                     }
-                    d.Data = "";
+                    d.Data = veri.Substring(0, yer); // görevin kendi verisi kalır
                 }
                 int i = 0;
                 foreach (dynamic e in d.Actions)

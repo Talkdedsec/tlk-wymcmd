@@ -87,6 +87,14 @@ namespace Wymcmd
             Dogru(!Cozucu.KomutAyni("C:\\x\\mycmd.exe", "cmd.exe", ""), "ad sonu tutuyor diye eşit sayılmaz");
             Dogru(!Cozucu.KomutAyni("cmd.exe", "", ""), "boş kayıt");
         }
+        static void Test_Gunluk_KodBaglama()
+        {
+            var t = new DateTime(2026, 1, 1);
+            var l = new List<Gunluk.Baslama> { new Gunluk.Baslama { Pid = 5, Zaman = t }, new Gunluk.Baslama { Pid = 6, Zaman = t.AddSeconds(1) }, new Gunluk.Baslama { Pid = 5, Zaman = t.AddSeconds(9) } };
+            Func<int, int, int, KeyValuePair<int, KeyValuePair<DateTime, int>>> k = (p, sn, kod) => new KeyValuePair<int, KeyValuePair<DateTime, int>>(p, new KeyValuePair<DateTime, int>(t.AddSeconds(sn), kod));
+            Gunluk.KodlariBagla(l, new List<KeyValuePair<int, KeyValuePair<DateTime, int>>> { k(5, 2, 1), k(5, 3, 7), k(5, 10, 3) });
+            Esit(1, l[0].Kod); Esit(null, l[1].Kod); Esit(3, l[2].Kod);
+        }
         static void Test_KomutTam_HarfiHarfine()
         {
             string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
@@ -97,6 +105,7 @@ namespace Wymcmd
             Dogru(!Cozucu.KomutTam("cmd.exe /c echo a", "cmd.exe", "/c echo A"), "büyük harf farkı");
             Dogru(!Cozucu.KomutTam("cmd.exe /c x.exe -a", "x.exe", "-a"), "başka programın içindeki komut");
             Dogru(!Cozucu.KomutTam("cmd.exe /c echo a", "cmd.exe", "echo a"), "son ek");
+            Dogru(!Cozucu.KomutTam("C:\\Baska\\cmd.exe /c C:\\x.bat", "C:\\x.bat", ""), "başka bir cmd.exe");
             Dogru(!Cozucu.KomutTam("C:\\a\\x.exe -a", "C:\\b\\x.exe", "-a"), "başka klasör");
         }
 
@@ -135,6 +144,7 @@ namespace Wymcmd
         {
             var o = Zincir(L(), L("Kalici", "cmd.exe /c dir"), null, "svchost.exe", "", "WmiPrvSE.exe", "", "cmd.exe", "cmd.exe /c dir");
             Esit("wmi", o.Tur); Esit("Kalici", o.Baslik); Esit(1, o.Uyari.Count);
+            Esit(0, Zincir(L(), L("Kalici", "cmd.exe /c dir"), null, "WmiPrvSE.exe", "", "cmd.exe", "cmd.exe /c echo cmd.exe /c dir").Uyari.Count);
             o = Zincir(L(), L(), null, "svchost.exe", "", "WmiPrvSE.exe", "", "cmd.exe", "cmd.exe /c C:\\x\\b.bat");
             Esit("wmi", o.Tur); Dogru(Yazim.Baslik(o).Contains("b.bat"), Yazim.Baslik(o)); Esit(0, o.Uyari.Count);
         }
@@ -209,6 +219,8 @@ namespace Wymcmd
             Esit("/k \"C:\\x y\\z.exe -a\"", Ana.AcikKomut(new Olay { Komut = "C:\\x y\\z.exe -a" }));
             Esit(null, Ana.AcikKomut(new Olay { Komut = "" }));
             Esit(null, Ana.AcikKomut(new Olay { Komut = "x.exe a & b" }));
+            Esit(null, Ana.AcikKomut(new Olay { Komut = "cmd.exe /k echo /c test" }));
+            Esit("/d /s /k \"echo /c a\"", Ana.AcikKomut(new Olay { Komut = "cmd.exe /d /s /c \"echo /c a\"" }));
             Esit(null, Ana.AcikKomut(new Olay { Komut = "cmd /c " + new string('a', 2000) }));
         }
         static string Sifrele(string s) { return Convert.ToBase64String(Encoding.Unicode.GetBytes(s)); }
@@ -434,7 +446,7 @@ namespace Wymcmd
         static void GorevKur(string ad, string yol, string arg)
         {
             dynamic g = zamanlayici.NewTask(0), e = g.Actions.Create(0);
-            e.Path = yol; e.Arguments = arg;
+            e.Path = yol; e.Arguments = arg; g.Data = "wymcmd-rapor";
             zamanlayici.GetFolder("\\").RegisterTaskDefinition(ad, g, 6, null, null, 3);
         }
         static void Gercek_EsGorevlerKarismaz()
@@ -463,7 +475,7 @@ namespace Wymcmd
                 dynamic e = zamanlayici.GetFolder("\\").GetTask("\\WymTestA").Definition.Actions.Item(1);
                 Esit("/c ping -n 3 127.0.0.1 >nul", (string)e.Arguments);
                 Esit("cmd.exe", (string)e.Path);
-                Dogru(string.IsNullOrEmpty((string)zamanlayici.GetFolder("\\").GetTask("\\WymTestA").Definition.Data), "iz kaldı");
+                Esit("wymcmd-rapor", (string)zamanlayici.GetFolder("\\").GetTask("\\WymTestA").Definition.Data);
             }
             finally { foreach (var a in ad) try { zamanlayici.GetFolder("\\").DeleteTask(a, 0); } catch (FileNotFoundException) { } }
         }

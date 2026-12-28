@@ -239,7 +239,8 @@ namespace Wymcmd
             if (!m.Success && o.Komut.IndexOfAny("&|<>^%\r\n".ToCharArray()) >= 0) return null;
             if (!m.Success) return o.Komut.Trim() == "" ? null : "/k \"" + o.Komut.Trim() + "\"";
             string arg = m.Groups[1].Value;
-            var c = new Regex("(^|\\s)/c(?=[\\s\"]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            // yalnız baştaki seçenekler arasındaki /c; komutun içinde geçen "/c" yazısına dokunulmaz
+            var c = new Regex("^((?:\\s*/(?![ck])[a-z](?::\\S+)?)*\\s*)/c(?=[\\s\"]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             return c.IsMatch(arg) ? c.Replace(arg, "$1/k", 1).Trim() : null;
         }
 
