@@ -1,0 +1,11 @@
+VERIFICATION
+
+The two programs in this package are the files published by the author of wymcmd.
+The package is maintained by the same author, who permits Chocolatey to distribute it.
+
+1. Download wymcmd-2.0.1-win-x64.zip from
+   https://github.com/Talkdedsec/tlk-wymcmd/releases/tag/v2.0.1
+2. Compare the SHA256 checksums, for example with Get-FileHash:
+
+   wymcmd.exe      DAA849BEF91A04D1AD325068E669D1A2EF45C58A36B2D7FF04C562E7D7EEB9D4
+   wymcmd-cli.exe  ABD61D658F8B719081CEC77068A1881B7ED6E884B100F1C300EF025FAD01DA4A

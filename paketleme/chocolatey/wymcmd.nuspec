@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>wymcmd</id>
+    <version>2.0.1</version>
+    <title>wymcmd</title>
+    <authors>Talkdedsec</authors>
+    <owners>Talkdedsec</owners>
+    <projectUrl>https://talkdedsec.github.io/tlk-wymcmd/</projectUrl>
+    <projectSourceUrl>https://github.com/Talkdedsec/tlk-wymcmd</projectSourceUrl>
+    <packageSourceUrl>https://github.com/Talkdedsec/tlk-wymcmd</packageSourceUrl>
+    <bugTrackerUrl>https://github.com/Talkdedsec/tlk-wymcmd/issues</bugTrackerUrl>
+    <docsUrl>https://github.com/Talkdedsec/tlk-wymcmd#readme</docsUrl>
+    <licenseUrl>https://github.com/Talkdedsec/tlk-wymcmd/blob/main/LICENSE</licenseUrl>
+    <releaseNotes>https://github.com/Talkdedsec/tlk-wymcmd/releases/tag/v2.0.1</releaseNotes>
+    <copyright>Copyright (c) 2026 Talkdedsec</copyright>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>wymcmd console cmd window task-scheduler troubleshooting sysadmin cli</tags>
+    <summary>Finds out which program opened the console window that just flashed on your screen.</summary>
+    <description>wymcmd catches console windows that open and close on their own and tells you what ran, who opened it and how to stop it.
+
+- Names the scheduled task, startup entry, service or program behind the window.
+- Suggests a fix, such as running the task without a window.
+- An optional small recorder keeps watching while the app is closed. It is off until you turn it on.
+- `wymcmd` opens the app, `wymcmd-cli` is the command-line edition.
+- English and Turkish.
+
+Records stay on your computer. Uninstalling the package also removes the recorder, the settings and the records of the current user. Export them first if you want to keep them.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+    <file src="legal\**" target="legal" />
+  </files>
+</package>

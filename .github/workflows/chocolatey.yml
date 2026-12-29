@@ -1,0 +1,77 @@
+name: chocolatey
+
+# Installs, upgrades and removes the Chocolatey package on a clean machine. Publishes nothing.
+on:
+  push:
+    branches: [chocolatey]
+  pull_request:
+    paths: ['paketleme/chocolatey/**', '.github/workflows/chocolatey.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: paketleme/chocolatey
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pack the published programs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = ([xml](Get-Content wymcmd.nuspec -Raw)).package.metadata.version
+          gh release download "v$v" -R $env:GITHUB_REPOSITORY -p "wymcmd-$v-win-x64.zip" -D $env:RUNNER_TEMP
+          Expand-Archive "$env:RUNNER_TEMP\wymcmd-$v-win-x64.zip" "$env:RUNNER_TEMP\x"
+          $text = Get-Content legal\VERIFICATION.txt -Raw
+          foreach ($f in 'wymcmd.exe', 'wymcmd-cli.exe') {
+            $src = (Get-ChildItem "$env:RUNNER_TEMP\x" -Recurse -Filter $f).FullName
+            if ($text -notmatch (Get-FileHash $src).Hash) { throw "VERIFICATION.txt has another checksum for $f" }
+            Copy-Item $src tools
+          }
+          choco pack --limit-output
+          if ($LASTEXITCODE) { throw 'choco pack failed' }
+
+      - name: Install and run
+        run: |
+          choco install wymcmd --source . --yes --no-progress
+          if ($LASTEXITCODE) { throw 'install failed' }
+          $bin = "$env:ChocolateyInstall\bin"
+          foreach ($f in 'wymcmd.exe', 'wymcmd-cli.exe') { if (-not (Test-Path "$bin\$f")) { throw "no command for $f" } }
+          & "$bin\wymcmd-cli.exe" list
+          if ($LASTEXITCODE) { throw 'wymcmd-cli failed' }
+          & "$bin\wymcmd.exe" --gizli
+          Start-Sleep 5
+          $p = Get-Process wymcmd | Where-Object Path -like '*\lib\wymcmd\*'
+          if (-not $p) { throw 'the app did not start' }
+          # catches a real window
+          Start-Process cmd.exe '/c echo choco-check & ping -n 3 127.0.0.1'
+          Start-Sleep 8
+          & "$bin\wymcmd-cli.exe" list --json | Tee-Object -Variable list
+          if ("$list" -notmatch 'choco-check') { throw 'the window was not recorded' }
+
+      - name: Upgrade while it is open
+        run: |
+          choco upgrade wymcmd --source . --yes --no-progress --force
+          if ($LASTEXITCODE) { throw 'upgrade failed' }
+          if (Get-Process wymcmd -ErrorAction SilentlyContinue | Where-Object Path -like '*\lib\wymcmd\*') { throw 'the app was still open' }
+          $list = & "$env:ChocolateyInstall\bin\wymcmd-cli.exe" list --json | Out-String
+          if ($list -notmatch 'choco-check') { throw 'the upgrade lost the records' }
+
+      - name: Uninstall leaves nothing
+        run: |
+          $own = "$env:LOCALAPPDATA\wymcmd2"; $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          New-Item -ItemType Directory $own -Force | Out-Null
+          'x' | Set-Content "$own\wymcmd-nobetci.exe"
+          New-ItemProperty $run wymcmd2Nobetci -Value "`"$own\wymcmd-nobetci.exe`"" -Force | Out-Null
+          choco uninstall wymcmd --yes
+          if ($LASTEXITCODE) { throw 'uninstall failed' }
+          $left = @("$env:ChocolateyInstall\lib\wymcmd", "$env:ChocolateyInstall\bin\wymcmd.exe", "$env:ChocolateyInstall\bin\wymcmd-cli.exe", $own | Where-Object { Test-Path $_ })
+          if ((Get-Item $run).GetValue('wymcmd2Nobetci')) { $left += 'the recorder still starts with Windows' }
+          if ($left) { Get-ChildItem $left -Recurse -ErrorAction SilentlyContinue | ForEach-Object FullName; throw "left behind: $($left -join ', ')" }
